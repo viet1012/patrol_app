@@ -24,8 +24,11 @@ class FixedAssetQrData {
   bool get hasLocation => floor.isNotEmpty && positionAA.isNotEmpty;
 }
 
-/// Mã máy: chữ + "-" + số (A-593, A-1564-1). PositionAA (A12-2) không khớp.
-final RegExp _machineCodePattern = RegExp(r'^[A-Za-z]+-\d+(?:-\d+)*$');
+/// Mã máy: chữ + "-" (hoặc "_") + số [+ chữ] [+ "-" chữ/số ...]
+/// (A-593, A-1564-1, A-458B, A-1310-K, A-1334-K1, SOF_060).
+/// PositionAA (A12-2) không khớp.
+const String _machineCodeBody = r'[A-Za-z]+[-_]\d+[A-Za-z]*(?:-[A-Za-z0-9]+)*';
+final RegExp _machineCodePattern = RegExp('^$_machineCodeBody\$');
 
 /// Token có thể là mã máy trong URL / nội dung nhiều trường.
 final RegExp _tokenPattern = RegExp(r'[A-Za-z0-9-]+');
@@ -52,12 +55,6 @@ String _machineCodeInText(String qr) {
   };
   return codes.length == 1 ? codes.first : '';
 }
-
-/// KVH_A-1456_1F_A34-2_Sprue Bush -> A-1456
-/// KVH_1F_A1_A1-1_A-1564-1_Cutting 2-2 -> A-1564-1
-/// A-2331 -> A-2331
-String extractFixedAssetMachineCode(String rawQr) =>
-    parseFixedAssetQr(rawQr).machineCode;
 
 /// Mã máy chuẩn hoá để so với danh sách máy (bỏ ký tự điều khiển, trim,
 /// upper-case); '' = không phải mã máy.
@@ -139,10 +136,11 @@ FixedAssetQrData parseFixedAssetQr(String rawQr) {
   );
 }
 
-/// KVH_{MachineCode}_{Floor}_{PositionAA}_{Tên máy}, vd
-/// "KVH_A-1208_1F_A5-2_DP Fine": khớp đầy đủ thì lấy thẳng các group.
+/// KVH_{MachineCode}_{Floor}_{PositionAA}[_{Tên máy}], vd
+/// "KVH_A-1208_1F_A5-2_DP Fine", "KVH_SOF_060_2F_A42-1": khớp thì lấy thẳng
+/// các group (mã có "_" như SOF_060 chỉ đọc được qua pattern này).
 final RegExp _kvhFullPattern = RegExp(
-  r'^KVH_([A-Za-z]+-\d+(?:-\d+)*)_([^_]+)_([^_]+)_(.*)$',
+  '^KVH_($_machineCodeBody)_([^_]+)_([^_]+)(?:_(.*))?\$',
 );
 
 FixedAssetQrData _parseFixedAssetQr(String rawQr) {
@@ -155,7 +153,7 @@ FixedAssetQrData _parseFixedAssetQr(String rawQr) {
       machineCode: full[1]!.toUpperCase(),
       floor: full[2]!.trim(),
       positionAA: full[3]!.trim(),
-      displayName: full[4]!.trim(),
+      displayName: (full[4] ?? '').trim(),
     );
   }
 

@@ -73,12 +73,12 @@ class _MachineAiRiskHistoryPanelState extends State<MachineAiRiskHistoryPanel> {
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(.04),
+        color: Colors.white.withValues(alpha: .04),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: active
-              ? const Color(0xFF38BDF8).withOpacity(.35)
-              : Colors.white.withOpacity(.10),
+              ? const Color(0xFF38BDF8).withValues(alpha: .35)
+              : Colors.white.withValues(alpha: .10),
         ),
       ),
       child: Column(
@@ -115,7 +115,7 @@ class _MachineAiRiskHistoryPanelState extends State<MachineAiRiskHistoryPanel> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: Colors.white.withOpacity(.55),
+                            color: Colors.white.withValues(alpha: .55),
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
@@ -171,7 +171,7 @@ class _MachineAiRiskHistoryPanelState extends State<MachineAiRiskHistoryPanel> {
                       duration: const Duration(milliseconds: 220),
                       child: Icon(
                         Icons.keyboard_arrow_down_rounded,
-                        color: Colors.white.withOpacity(.7),
+                        color: Colors.white.withValues(alpha: .7),
                       ),
                     ),
                   ),
@@ -196,7 +196,7 @@ class _MachineAiRiskHistoryPanelState extends State<MachineAiRiskHistoryPanel> {
                       ? 'Turn on AI to generate risk history and recommendations.'
                       : 'Please select a machine to enable AI risk history.',
                   style: TextStyle(
-                    color: Colors.white.withOpacity(.62),
+                    color: Colors.white.withValues(alpha: .62),
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -242,7 +242,6 @@ class _AiMiniSwitch extends StatelessWidget {
   static const double _trackH = 22;
   static const double _thumbSz = 16;
   static const double _pad = 3;
-  static const double _travel = _trackW - _thumbSz - _pad * 2;
 
   static const Color _colorOn = Color(0xFF16A34A);
   static const Color _colorOff = Color(0xFF4B5563);
@@ -302,103 +301,6 @@ class _AiMiniSwitch extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class MachineAiAlertCard extends StatefulWidget {
-  final String lang;
-  final String? machine;
-  final bool loading;
-  final String? error;
-  final MachineAiSummary? summary;
-  final VoidCallback onRetry;
-  final String? summaryJp;
-  final bool translatingJp;
-  final VoidCallback onTranslateJp;
-
-  const MachineAiAlertCard({
-    super.key,
-    required this.lang,
-    required this.machine,
-    required this.loading,
-    required this.error,
-    required this.summary,
-    required this.onRetry,
-    this.summaryJp,
-    this.translatingJp = false,
-    required this.onTranslateJp,
-  });
-
-  @override
-  State<MachineAiAlertCard> createState() => _MachineAiAlertCardState();
-}
-
-class _MachineAiAlertCardState extends State<MachineAiAlertCard> {
-  bool _collapsed = false;
-
-  bool get _isJp => widget.lang.toUpperCase() == 'JP';
-
-  @override
-  Widget build(BuildContext context) {
-    final mac = widget.machine?.trim() ?? '';
-
-    if (mac.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return Container(
-      margin: const EdgeInsets.only(top: 10),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF38BDF8).withOpacity(.24)),
-      ),
-      child: Column(
-        children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(20),
-            onTap: () {
-              setState(() {
-                _collapsed = !_collapsed;
-              });
-            },
-            child: _AiHeader(
-              isJp: _isJp,
-              cate: widget.summary?.cate ?? '',
-              collapsed: _collapsed,
-              text: _isJp ? widget.summaryJp : widget.summary?.summaryVi,
-              onRetry: widget.onRetry,
-              onToggleCollapse: () {
-                setState(() {
-                  _collapsed = !_collapsed;
-                });
-              },
-            ),
-          ),
-
-          AnimatedCrossFade(
-            duration: const Duration(milliseconds: 250),
-            crossFadeState: _collapsed
-                ? CrossFadeState.showFirst
-                : CrossFadeState.showSecond,
-            firstChild: const SizedBox.shrink(),
-            secondChild: Padding(
-              padding: const EdgeInsets.all(8),
-              child: _MachineAiBody(
-                isJp: _isJp,
-                machine: mac,
-                loading: widget.loading,
-                error: widget.error,
-                summary: widget.summary,
-                onRetry: widget.onRetry,
-                summaryJp: widget.summaryJp,
-                translatingJp: widget.translatingJp,
-                onTranslateJp: widget.onTranslateJp,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -467,122 +369,6 @@ class _MachineAiBody extends StatelessWidget {
   }
 }
 
-class _AiHeader extends StatelessWidget {
-  final bool isJp;
-  final String cate;
-  final bool collapsed;
-  final String? text;
-  final VoidCallback onRetry;
-  final VoidCallback onToggleCollapse;
-
-  const _AiHeader({
-    required this.isJp,
-    required this.cate,
-    required this.collapsed,
-    required this.onRetry,
-    required this.onToggleCollapse,
-    this.text,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            color: const Color(0xFF38BDF8).withOpacity(.12),
-          ),
-          child: const Icon(
-            Icons.auto_awesome_rounded,
-            color: Color(0xFF67E8F9),
-            size: 20,
-          ),
-        ),
-
-        const SizedBox(width: 12),
-
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                isJp ? 'AIリスクレポート' : 'AI Risk Report',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 14,
-                ),
-              ),
-              Text(
-                cate,
-                style: TextStyle(
-                  color: Colors.white70.withOpacity(.55),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if ((text ?? '').isNotEmpty)
-              IconButton(
-                tooltip: 'Refresh',
-                splashRadius: 18,
-                iconSize: 18,
-                icon: const Icon(
-                  Icons.refresh_rounded,
-                  color: Color(0xFF67E8F9),
-                ),
-                onPressed: onRetry,
-              ),
-
-            if ((text ?? '').isNotEmpty)
-              IconButton(
-                tooltip: 'Copy',
-                splashRadius: 18,
-                iconSize: 18,
-                icon: const Icon(Icons.copy_rounded, color: Colors.white70),
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: text!));
-
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Copied'),
-                        duration: Duration(seconds: 1),
-                      ),
-                    );
-                  }
-                },
-              ),
-          ],
-        ),
-        IconButton(
-          tooltip: collapsed ? 'Expand' : 'Collapse',
-          splashRadius: 18,
-          iconSize: 22,
-          onPressed: onToggleCollapse,
-          icon: AnimatedRotation(
-            turns: collapsed ? 0 : 0.5,
-            duration: const Duration(milliseconds: 250),
-            child: Icon(
-              Icons.keyboard_arrow_down_rounded,
-              color: Colors.white.withOpacity(.7),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _AiReportBlock extends StatelessWidget {
   final String text;
 
@@ -599,7 +385,7 @@ class _AiReportBlock extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(.04),
+        color: Colors.white.withValues(alpha: .04),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
@@ -818,9 +604,9 @@ class _AiSectionBlock extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: section.color.withOpacity(.055),
+        color: section.color.withValues(alpha: .055),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: section.color.withOpacity(.16)),
+        border: Border.all(color: section.color.withValues(alpha: .16)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -850,7 +636,7 @@ class _AiSectionBlock extends StatelessWidget {
               child: SelectableText(
                 clean,
                 style: TextStyle(
-                  color: Colors.white.withOpacity(.90),
+                  color: Colors.white.withValues(alpha: .90),
                   fontSize: 13,
                   height: 1.35,
                   fontWeight: FontWeight.w600,
@@ -875,13 +661,13 @@ class _PlainAiText extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(.04),
+        color: Colors.white.withValues(alpha: .04),
         borderRadius: BorderRadius.circular(14),
       ),
       child: SelectableText(
         text,
         style: TextStyle(
-          color: Colors.white.withOpacity(.92),
+          color: Colors.white.withValues(alpha: .92),
           fontSize: 14,
           height: 1.55,
           fontWeight: FontWeight.w600,
@@ -906,7 +692,7 @@ class _LoadingState extends StatelessWidget {
           height: 20,
           child: CircularProgressIndicator(
             strokeWidth: 2,
-            color: Colors.cyanAccent.withOpacity(.9),
+            color: Colors.cyanAccent.withValues(alpha: .9),
           ),
         ),
         const SizedBox(width: 12),
@@ -1003,7 +789,7 @@ class _EmptyState extends StatelessWidget {
           label: Text(isJp ? '再分析' : 'Retry'),
           style: OutlinedButton.styleFrom(
             foregroundColor: const Color(0xFF67E8F9),
-            side: BorderSide(color: const Color(0xFF67E8F9).withOpacity(.4)),
+            side: BorderSide(color: const Color(0xFF67E8F9).withValues(alpha: .4)),
           ),
         ),
       ],
@@ -1030,7 +816,7 @@ class _TranslateJpState extends StatelessWidget {
             height: 18,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: Colors.cyanAccent.withOpacity(.9),
+              color: Colors.cyanAccent.withValues(alpha: .9),
             ),
           ),
           const SizedBox(width: 12),
@@ -1068,7 +854,7 @@ class _TranslateJpState extends StatelessWidget {
           label: const Text('翻訳'),
           style: OutlinedButton.styleFrom(
             foregroundColor: const Color(0xFF67E8F9),
-            side: BorderSide(color: const Color(0xFF67E8F9).withOpacity(.4)),
+            side: BorderSide(color: const Color(0xFF67E8F9).withValues(alpha: .4)),
           ),
         ),
       ],

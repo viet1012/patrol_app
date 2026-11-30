@@ -1,8 +1,5 @@
 import 'package:flutter/widgets.dart';
 import 'package:chuphinh/l10n/app_localizations.dart';
-import 'package:chuphinh/l10n/app_localizations_en.dart';
-import 'package:chuphinh/l10n/app_localizations_vi.dart';
-import 'package:chuphinh/l10n/app_localizations_ja.dart';
 
 extension TranslateExtension on String {
 
@@ -81,7 +78,6 @@ extension TranslateExtension on String {
   // -----------------------------------------
   String _trLocale(String key, Locale locale, {Map<String, dynamic>? params}) {
     final t = lookupAppLocalizations(locale);
-    if (t == null) return key;
 
     switch (key) {
 
@@ -139,18 +135,7 @@ extension TranslateExtension on String {
   }
 
   // -----------------------------------------
-  // 3. TRẢ VỀ { vi: x, ja: y }
-  // -----------------------------------------
-  Map<String, String> multiLang(BuildContext context, String key,
-      {Map<String, dynamic>? params}) {
-    return {
-      'vi': _trLocale(key, const Locale('vi'), params: params),
-      'ja': _trLocale(key, const Locale('ja'), params: params),
-    };
-  }
-
-  // -----------------------------------------
-  // 4. TRẢ VỀ "VI\nJA"
+  // 3. TRẢ VỀ "VI\nJA"
   // -----------------------------------------
   String combinedViJa(BuildContext context, String key,
       {Map<String, dynamic>? params}) {
