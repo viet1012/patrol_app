@@ -69,11 +69,13 @@ Write-Host "Version bumped: $oldVersion -> $newVersion"
 
 Invoke-FlutterStep -Description "flutter clean" -Arguments @("clean")
 Invoke-FlutterStep -Description "flutter pub get" -Arguments @("pub", "get")
+
 Invoke-FlutterStep -Description "flutter build web" -Arguments @(
     "build",
     "web",
     "--release",
-    "--pwa-strategy=none"
+    "--pwa-strategy=none",
+    "--no-tree-shake-icons"
 )
 
 if (-not (Test-Path -LiteralPath $generatedIndex -PathType Leaf)) {
