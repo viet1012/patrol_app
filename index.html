@@ -93,6 +93,37 @@
       const HARD_MAX_MS = 3000;
 
       /*
+       * Khung hình không có gì giống QR quá IDLE_AFTER_MS: giãn nhịp quét
+       * (main thread rảnh cho Flutter vẽ UI, nhất là iOS Safari).
+       */
+      const IDLE_INTERVAL_MS = 350;
+      const IDLE_AFTER_MS = 1500;
+
+      /*
+       * Vừa đọc được QR: mã thường vẫn nằm trong khung và bị dedupe
+       * (DUPLICATE_COOLDOWN_MS), không cần quét dày.
+       */
+      const POST_SUCCESS_INTERVAL_MS = 400;
+
+      /*
+       * Chỉ chuyển hard khi gần đây có hình giống QR mà chưa đọc được.
+       */
+      const HARD_REQUIRES_CANDIDATE_WITHIN_MS = 1000;
+
+      /*
+       * Heuristic "giống QR" có thể trượt với QR tối / lóa / bẩn: dù không
+       * thấy hình giống QR, cứ khoảng này chạy 1 tick hard (khi đã > 3 s
+       * chưa đọc được gì) để không bỏ sót mã khó.
+       */
+      const PERIODIC_HARD_PROBE_MS = 2500;
+
+      /*
+       * Không có BarcodeDetector (iOS Safari): fast chỉ giải mã vùng giữa,
+       * full frame mỗi N tick (ZXing JS chạy trên main thread, rất nặng).
+       */
+      const SOFTWARE_FULL_FRAME_EVERY_N_TICKS = 3;
+
+      /*
        * Vùng giữa giải mã trước; không đọc được mới thử full frame.
        */
       const CENTER_ROI_SCALE = 0.7;
@@ -175,6 +206,15 @@
       let candidateStartedAt = 0;
       let lastCandidateAt = 0;
       let unreadableWarningSent = false;
+
+      /* Lần gần nhất frame có hình giống QR / đọc được (không bị reset khi emit). */
+      let lastQrLikeAt = 0;
+      /* Lần gần nhất có hình giống QR mà KHÔNG đọc được. */
+      let lastUnreadCandidateAt = 0;
+      /* Tick vừa rồi đọc được QR. */
+      let lastTickDecoded = false;
+      let tickCount = 0;
+      let lastHardProbeAt = 0;
 
       let canvas = null;
       let context = null;
@@ -341,9 +381,17 @@
       }
 
       function currentInterval() {
-        return mode === "hard"
-          ? HARD_INTERVAL_MS
-          : FAST_INTERVAL_MS;
+        if (mode === "hard") {
+          return HARD_INTERVAL_MS;
+        }
+
+        if (lastTickDecoded) {
+          return POST_SUCCESS_INTERVAL_MS;
+        }
+
+        return now() - lastQrLikeAt <= IDLE_AFTER_MS
+          ? FAST_INTERVAL_MS
+          : IDLE_INTERVAL_MS;
       }
 
       /* Lúc vào mode hiện tại (đếm 3 s fast -> hard, hard -> fast). */
@@ -939,6 +987,18 @@
         }
 
         /*
+         * Không có native decoder: fast bỏ full frame phần lớn các tick
+         * (QR có khung hướng dẫn ở giữa).
+         */
+        if (
+          mode !== "hard" &&
+          barcodeDetectorUnavailable &&
+          tickCount % SOFTWARE_FULL_FRAME_EVERY_N_TICKS !== 0
+        ) {
+          return center;
+        }
+
+        /*
          * Full frame: fast chỉ dùng decoder nhanh (native / ZXing); jsQR chỉ
          * ở hard.
          */
@@ -1229,26 +1289,38 @@
       function updateAdaptiveMode() {
         const timestamp = now();
 
+        const unreadCandidateRecent =
+          timestamp - lastUnreadCandidateAt <=
+          HARD_REQUIRES_CANDIDATE_WITHIN_MS;
+
         if (mode === "fast") {
           /*
            * Fast không đọc được liên tục > 3 s (tính từ lần đọc được gần
-           * nhất / lúc vào fast) mới chuyển hard.
+           * nhất / lúc vào fast) mới chuyển hard, và chỉ khi khung hình
+           * đang có hình giống QR (không có gì thì hard chỉ tốn CPU).
            */
           const referenceTime = Math.max(
             lastSuccessAt,
             scanStartedAt,
             modeSince
           );
-          if (timestamp - referenceTime > SWITCH_TO_HARD_AFTER_MS) {
+          if (
+            unreadCandidateRecent &&
+            timestamp - referenceTime > SWITCH_TO_HARD_AFTER_MS
+          ) {
             switchMode("hard");
           }
           return;
         }
 
         /*
-         * Hard quá lâu vẫn chưa đọc được (QR chưa vào khung): về fast.
+         * Hard quá lâu vẫn chưa đọc được, hoặc hình giống QR đã ra khỏi
+         * khung: về fast.
          */
-        if (timestamp - modeSince > HARD_MAX_MS) {
+        if (
+          !unreadCandidateRecent ||
+          timestamp - modeSince > HARD_MAX_MS
+        ) {
           switchMode("fast");
         }
       }
@@ -1304,9 +1376,26 @@
         }
 
         decoding = true;
+        tickCount += 1;
+        let hardProbe = false;
 
         try {
           updateAdaptiveMode();
+
+          const probeAt = now();
+          if (
+            mode === "fast" &&
+            !lastTickDecoded &&
+            probeAt - lastHardProbeAt >= PERIODIC_HARD_PROBE_MS &&
+            probeAt - Math.max(lastSuccessAt, scanStartedAt) >
+              SWITCH_TO_HARD_AFTER_MS
+          ) {
+            /* Chỉ tick này chạy hard; không đổi modeSince. */
+            hardProbe = true;
+            lastHardProbeAt = probeAt;
+            mode = "hard";
+          }
+
           const detectedMode = mode;
 
           const result =
@@ -1314,6 +1403,15 @@
 
           if (!loopRunning || generation !== scannerGeneration) {
             return;
+          }
+
+          const tickAt = now();
+          lastTickDecoded = Boolean(result.text);
+          if (result.text || result.candidate) {
+            lastQrLikeAt = tickAt;
+          }
+          if (!result.text && result.candidate) {
+            lastUnreadCandidateAt = tickAt;
           }
 
           if (result.text) {
@@ -1337,6 +1435,10 @@
         } catch (error) {
           console.warn("[QR] loop decode error:", error);
         } finally {
+          /* emitDetectedQr có thể đã về fast; nếu chưa thì trả lại fast. */
+          if (hardProbe && mode === "hard") {
+            mode = "fast";
+          }
           decoding = false;
           scheduleNext(activeVideo, generation);
         }
@@ -1369,6 +1471,13 @@
 
           lastEmittedText = "";
           lastEmittedAt = 0;
+
+          /* Vừa mở camera: quét nhịp fast một lúc trước khi idle. */
+          lastQrLikeAt = now();
+          lastUnreadCandidateAt = 0;
+          lastTickDecoded = false;
+          tickCount = 0;
+          lastHardProbeAt = now();
 
           resetStability();
           resetCandidateState(false);
