@@ -111,6 +111,13 @@
       const HARD_REQUIRES_CANDIDATE_WITHIN_MS = 1000;
 
       /*
+       * Heuristic "giống QR" có thể trượt với QR tối / lóa / bẩn: dù không
+       * thấy hình giống QR, cứ khoảng này chạy 1 tick hard (khi đã > 3 s
+       * chưa đọc được gì) để không bỏ sót mã khó.
+       */
+      const PERIODIC_HARD_PROBE_MS = 2500;
+
+      /*
        * Không có BarcodeDetector (iOS Safari): fast chỉ giải mã vùng giữa,
        * full frame mỗi N tick (ZXing JS chạy trên main thread, rất nặng).
        */
@@ -207,6 +214,7 @@
       /* Tick vừa rồi đọc được QR. */
       let lastTickDecoded = false;
       let tickCount = 0;
+      let lastHardProbeAt = 0;
 
       let canvas = null;
       let context = null;
@@ -1369,9 +1377,25 @@
 
         decoding = true;
         tickCount += 1;
+        let hardProbe = false;
 
         try {
           updateAdaptiveMode();
+
+          const probeAt = now();
+          if (
+            mode === "fast" &&
+            !lastTickDecoded &&
+            probeAt - lastHardProbeAt >= PERIODIC_HARD_PROBE_MS &&
+            probeAt - Math.max(lastSuccessAt, scanStartedAt) >
+              SWITCH_TO_HARD_AFTER_MS
+          ) {
+            /* Chỉ tick này chạy hard; không đổi modeSince. */
+            hardProbe = true;
+            lastHardProbeAt = probeAt;
+            mode = "hard";
+          }
+
           const detectedMode = mode;
 
           const result =
@@ -1411,6 +1435,10 @@
         } catch (error) {
           console.warn("[QR] loop decode error:", error);
         } finally {
+          /* emitDetectedQr có thể đã về fast; nếu chưa thì trả lại fast. */
+          if (hardProbe && mode === "hard") {
+            mode = "fast";
+          }
           decoding = false;
           scheduleNext(activeVideo, generation);
         }
@@ -1449,6 +1477,7 @@
           lastUnreadCandidateAt = 0;
           lastTickDecoded = false;
           tickCount = 0;
+          lastHardProbeAt = now();
 
           resetStability();
           resetCandidateState(false);
