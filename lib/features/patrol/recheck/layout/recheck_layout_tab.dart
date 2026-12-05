@@ -355,7 +355,11 @@ class RecheckLayoutTabState extends State<RecheckLayoutTab> {
           'Toàn bộ xưởng',
           () => _mapKey.currentState?.resetView(),
         ),
-        btn(Icons.refresh_rounded, 'Tải lại', _refresh),
+        // Tải lại cả layout từ BE (vừa xuất lại bên backlog-web).
+        btn(Icons.refresh_rounded, 'Tải lại', () {
+          MachineLayout.clearCache();
+          _refresh();
+        }),
       ],
     );
   }
@@ -473,7 +477,10 @@ class RecheckLayoutTabState extends State<RecheckLayoutTab> {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        l.title.isEmpty ? l.name : l.title,
+                        // Không lấy được từ BE: báo đang xem bản trong app
+                        // (có thể cũ hơn layout bên backlog-web).
+                        '${l.title.isEmpty ? l.name : l.title}'
+                        '${l.remote ? '' : ' · bản dự phòng'}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(

@@ -252,7 +252,7 @@ class MachineLayoutViewState extends State<MachineLayoutView>
     final crop = layout.crop;
     // Ảnh > 4096px: giảm khi decode (giới hạn texture WebGL trên iOS).
     final cacheW = layout.imageSize.width > 4096 ? 4096 : null;
-    final useOverview = layout.overviewAsset != null && !_useFull;
+    final overview = _useFull ? null : layout.overview();
 
     return LayoutBuilder(
       builder: (context, box) {
@@ -286,14 +286,21 @@ class MachineLayoutViewState extends State<MachineLayoutView>
                       // decode xong -> không nháy trắng khi đổi.
                       ColorFiltered(
                         colorFilter: _paperDrawing,
-                        child: Image.asset(
-                          useOverview
-                              ? layout.overviewAsset!
-                              : layout.imageAsset,
+                        child: Image(
+                          image: overview ?? layout.image(cacheWidth: cacheW),
                           fit: BoxFit.fill,
-                          cacheWidth: useOverview ? null : cacheW,
                           filterQuality: FilterQuality.medium,
                           gaplessPlayback: true,
+                          // Ảnh lỗi (mạng / thiếu file): vẫn hiện máy + badge.
+                          errorBuilder: (_, __, ___) => const Center(
+                            child: Text(
+                              'Không tải được bản vẽ',
+                              style: TextStyle(
+                                color: Color(0xFF64748B),
+                                fontSize: 24,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                       RepaintBoundary(
