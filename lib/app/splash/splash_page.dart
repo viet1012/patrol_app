@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 
+import 'package:chuphinh/shared/festival/festival_theme.dart';
+
 /// Màn hình chờ khi đang khôi phục phiên đăng nhập (sau F5 / mở link).
 class SplashPage extends StatelessWidget {
   const SplashPage({super.key});
 
-  static const _bg = Color(0xFF0F2027);
-
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: _bg,
-      body: Center(
+    // Lễ hội: dùng màu AppBar của lễ để chuyển sang Home/Login liền mạch.
+    return Scaffold(
+      backgroundColor: FestivalTheme.current.appBar,
+      body: const Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

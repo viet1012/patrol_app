@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 
 class AuthStyles {
+  static const backgroundColors = [
+    Color(0xFF121826),
+    Color(0xFF1F2937),
+    Color(0xFF374151),
+  ];
+
   static const background = BoxDecoration(
     gradient: LinearGradient(
-      colors: [Color(0xFF121826), Color(0xFF1F2937), Color(0xFF374151)],
+      colors: backgroundColors,
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
     ),
@@ -42,7 +48,9 @@ class AuthStyles {
       enabledBorder: showOutlineBorder
           ? OutlineInputBorder(
               borderRadius: BorderRadius.circular(borderRadius),
-              borderSide: BorderSide(color: Colors.white.withValues(alpha: .08)),
+              borderSide: BorderSide(
+                color: Colors.white.withValues(alpha: .08),
+              ),
             )
           : emptyBorder,
       focusedBorder: showOutlineBorder

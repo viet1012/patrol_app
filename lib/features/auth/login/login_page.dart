@@ -15,6 +15,9 @@ import 'package:chuphinh/features/auth/login/styles/auth_styles.dart';
 import 'package:chuphinh/features/auth/login/widgets/auth_status_dialog.dart';
 import 'package:chuphinh/features/auth/login/widgets/login_card.dart';
 import 'package:chuphinh/features/auth/login/widgets/loading_dialog.dart';
+import 'package:chuphinh/shared/festival/festival_backdrop.dart';
+import 'package:chuphinh/shared/festival/festival_theme.dart';
+import 'package:chuphinh/shared/festival/festival_widgets.dart';
 
 export 'package:chuphinh/features/auth/login/widgets/auth_input.dart';
 export 'package:chuphinh/features/auth/login/widgets/loading_dialog.dart';
@@ -508,8 +511,10 @@ class _LoginPageState extends State<LoginPage> {
         },
         child: Scaffold(
           resizeToAvoidBottomInset: true,
-          body: Container(
-            decoration: AuthStyles.background,
+          body: FestivalBackdrop(
+            fallbackColors: AuthStyles.backgroundColors,
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
             child: SafeArea(
               child: SingleChildScrollView(
                 keyboardDismissBehavior:
@@ -524,25 +529,34 @@ class _LoginPageState extends State<LoginPage> {
                         48,
                   ),
                   child: Center(
-                    child: LoginCard(
-                      codeCtrl: _codeCtrl,
-                      passCtrl: _passCtrl,
-                      codeFocus: _codeFocus,
-                      passFocus: _passFocus,
-                      errorMsg: _errorMsg,
-                      isServerError: _isServerError,
-                      rememberMe: _rememberMe,
-                      isLoggingIn: _isLoggingIn || _isAutoLoggingIn,
-                      onToggleRemember: (value) {
-                        setState(() {
-                          _rememberMe = value;
-                        });
-                      },
-                      onLogin: _login,
-                      onRegister: _showRegister,
-                      onChangePassword: _showChangePassword,
-                      onForgotPassword: _forgotPassword,
-                      onInputChanged: _onInputChanged,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (FestivalTheme.current.isActive) ...[
+                          const FestivalGreeting(),
+                          const SizedBox(height: 14),
+                        ],
+                        LoginCard(
+                          codeCtrl: _codeCtrl,
+                          passCtrl: _passCtrl,
+                          codeFocus: _codeFocus,
+                          passFocus: _passFocus,
+                          errorMsg: _errorMsg,
+                          isServerError: _isServerError,
+                          rememberMe: _rememberMe,
+                          isLoggingIn: _isLoggingIn || _isAutoLoggingIn,
+                          onToggleRemember: (value) {
+                            setState(() {
+                              _rememberMe = value;
+                            });
+                          },
+                          onLogin: _login,
+                          onRegister: _showRegister,
+                          onChangePassword: _showChangePassword,
+                          onForgotPassword: _forgotPassword,
+                          onInputChanged: _onInputChanged,
+                        ),
+                      ],
                     ),
                   ),
                 ),

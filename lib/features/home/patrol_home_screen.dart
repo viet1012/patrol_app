@@ -37,6 +37,9 @@ import 'package:chuphinh/features/patrol/recheck/recheck_detail_screen.dart';
 import 'package:chuphinh/core/session/session_store.dart';
 import 'package:chuphinh/features/patrol/before/patrol_before_screen.dart';
 import 'package:chuphinh/core/i18n/translator.dart';
+import 'package:chuphinh/shared/festival/festival_backdrop.dart';
+import 'package:chuphinh/shared/festival/festival_theme.dart';
+import 'package:chuphinh/shared/festival/festival_widgets.dart';
 
 class PatrolHomeScreen extends StatefulWidget {
   final String accountCode;
@@ -102,11 +105,12 @@ class _PatrolHomeScreenState extends State<PatrolHomeScreen>
   // CONSTANT UI
   // ============================================================
 
-  static const _pageGradient = LinearGradient(
-    colors: [Color(0xFF0F2027), Color(0xFF203A43), Color(0xFF2C5364)],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
+  /// Nền mặc định khi không có lễ (lễ hội: xem [FestivalTheme]).
+  static const _pageColors = [
+    Color(0xFF0F2027),
+    Color(0xFF203A43),
+    Color(0xFF2C5364),
+  ];
 
   static const _appBarColor = Color(0xFF0F2027);
 
@@ -372,8 +376,8 @@ class _PatrolHomeScreenState extends State<PatrolHomeScreen>
         preferredSize: const Size.fromHeight(50),
         child: _PatrolAppBar(animation: _radarController),
       ),
-      body: DecoratedBox(
-        decoration: const BoxDecoration(gradient: _pageGradient),
+      body: FestivalBackdrop(
+        fallbackColors: _pageColors,
         child: SafeArea(child: _buildBody(validFactory)),
       ),
     );
@@ -398,6 +402,10 @@ class _PatrolHomeScreenState extends State<PatrolHomeScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (FestivalTheme.current.isActive) ...[
+            const Center(child: FestivalGreeting()),
+            const SizedBox(height: 8),
+          ],
           _WelcomeHeader(
             employeeName: _employeeName,
             accountCode: widget.accountCode,
@@ -450,7 +458,9 @@ class _PatrolHomeScreenState extends State<PatrolHomeScreen>
                   filled: true,
                   fillColor: Colors.white.withValues(alpha: .10),
                   border: _plantBorder(Colors.white.withValues(alpha: .28)),
-                  enabledBorder: _plantBorder(Colors.white.withValues(alpha: .28)),
+                  enabledBorder: _plantBorder(
+                    Colors.white.withValues(alpha: .28),
+                  ),
                   focusedBorder: _plantBorder(
                     const Color(0xFF7986CB),
                     width: 1.6,
@@ -1150,10 +1160,31 @@ class _PatrolAppBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final festival = FestivalTheme.current;
+    final ornament = FestivalOrnament.hasOrnament(festival);
+
     return AppBar(
       centerTitle: true,
-      backgroundColor: _PatrolHomeScreenState._appBarColor,
+      backgroundColor: festival.isActive
+          ? festival.appBar
+          : _PatrolHomeScreenState._appBarColor,
       elevation: 0,
+      automaticallyImplyLeading: false,
+      leading: ornament
+          ? const Align(
+              alignment: Alignment.topCenter,
+              child: FestivalOrnament(),
+            )
+          : null,
+      actions: [
+        if (ornament) ...[
+          const Align(
+            alignment: Alignment.topCenter,
+            child: FestivalOrnament(mirrored: true),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ],
       title: RepaintBoundary(child: PatrolHeaderTitle(animation: animation)),
     );
   }
