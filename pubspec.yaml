@@ -109,6 +109,8 @@ flutter:
   assets:
     - assets/fonts/Tinos/
     - assets/maps/
+    # Layout máy xưởng A/B/C (tool/extract_machine_layouts.dart).
+    - assets/maps/layout/
     - assets/flags/
     - assets/flags/jp.png
   fonts:

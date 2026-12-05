@@ -7,6 +7,7 @@ import 'package:chuphinh/core/models/pivot_response.dart';
 import 'package:chuphinh/shared/widgets/error_display.dart';
 import 'package:chuphinh/shared/widgets/glass_action_button.dart';
 import 'package:chuphinh/features/patrol/recheck/recheck_pic_detail_screen.dart';
+import 'package:chuphinh/features/patrol/recheck/layout/recheck_layout_tab.dart';
 
 class RecheckDetailScreen extends StatefulWidget {
   final String accountCode;
@@ -34,6 +35,11 @@ class _RecheckDetailScreenState extends State<RecheckDetailScreen> {
   // filter input
   String? _selectedPlant;
   String _atStatus = 'Pro_Done'; // hoặc 'Wait,Redo'
+
+  /// Tab "Layout máy": vị trí máy cần recheck trên bản vẽ xưởng.
+  bool _showLayout = false;
+  bool _layoutOpened = false;
+  final GlobalKey<RecheckLayoutTabState> _layoutKey = GlobalKey();
 
   @override
   void initState() {
@@ -207,16 +213,40 @@ class _RecheckDetailScreenState extends State<RecheckDetailScreen> {
                     padding: const EdgeInsets.all(8),
                     child: Column(
                       children: [
-                        _buildSummaryCard(data),
+                        // Layout: bỏ thẻ tổng để bản đồ được nhiều chỗ
+                        // hơn trên điện thoại (tab có nút tải lại riêng).
+                        if (!_showLayout) ...[
+                          _buildSummaryCard(data),
+                          const SizedBox(height: 10),
+                        ],
+                        _buildViewSwitch(),
                         const SizedBox(height: 10),
                         Expanded(
-                          child: LayoutBuilder(
-                            builder: (context, asyncSnapshot) {
-                              return _buildPivotTable(
-                                data,
-                                asyncSnapshot.maxWidth,
-                              );
-                            },
+                          // Giữ state tab Layout (zoom, xưởng đang xem) khi
+                          // chuyển qua lại; chỉ tạo khi mở lần đầu.
+                          child: IndexedStack(
+                            index: _showLayout ? 1 : 0,
+                            children: [
+                              LayoutBuilder(
+                                builder: (context, asyncSnapshot) {
+                                  return _buildPivotTable(
+                                    data,
+                                    asyncSnapshot.maxWidth,
+                                  );
+                                },
+                              ),
+                              if (_layoutOpened)
+                                RecheckLayoutTab(
+                                  key: _layoutKey,
+                                  accountCode: widget.accountCode,
+                                  plant: _selectedPlant!,
+                                  statuses: _mapStatusesForApi(_atStatus),
+                                  patrolGroup: widget.patrolGroup,
+                                  onChanged: _loadPivot,
+                                )
+                              else
+                                const SizedBox.shrink(),
+                            ],
                           ),
                         ),
                       ],
@@ -257,6 +287,71 @@ class _RecheckDetailScreenState extends State<RecheckDetailScreen> {
     );
   }
 
+  /// Chuyển "Bảng PIC" / "Layout máy".
+  Widget _buildViewSwitch() {
+    Widget seg(String label, IconData icon, bool layout) {
+      final selected = _showLayout == layout;
+      return Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => setState(() {
+            _showLayout = layout;
+            if (layout) _layoutOpened = true;
+          }),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            decoration: BoxDecoration(
+              color: selected
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.18)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: selected
+                    ? const Color(0xFF38BDF8).withValues(alpha: 0.8)
+                    : Colors.transparent,
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 18,
+                  color: selected ? Colors.white : Colors.white54,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: selected ? Colors.white : Colors.white60,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.25),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: Row(
+        children: [
+          seg('Bảng PIC', Icons.table_rows_rounded, false),
+          const SizedBox(width: 4),
+          seg('Layout máy', Icons.map_rounded, true),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSummaryCard(RiskPivotResponse data) {
     return Container(
       width: double.infinity,
@@ -268,7 +363,10 @@ class _RecheckDetailScreenState extends State<RecheckDetailScreen> {
       ),
       child: Row(
         children: [
-          Icon(Icons.table_chart_rounded, color: Colors.white.withValues(alpha: 0.8)),
+          Icon(
+            Icons.table_chart_rounded,
+            color: Colors.white.withValues(alpha: 0.8),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
