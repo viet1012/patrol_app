@@ -1,13 +1,14 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:chuphinh/core/api/api_config.dart';
 import 'package:chuphinh/shared/widgets/common_ui_helper.dart';
 import 'package:chuphinh/core/models/patrol_report_model.dart';
 
 class _PatrolDialogTheme {
-
   static const Color primary = Color(0xFF93E4FF);
   static const Color text = Color(0xFFF8FAFC);
   static const Color subText = Color(0xFFA9B8CA);
@@ -126,7 +127,9 @@ class _PatrolImagesDialogView extends StatelessWidget {
                   decoration: BoxDecoration(
                     gradient: _PatrolDialogTheme.glassGradient,
                     border: Border(
-                      bottom: BorderSide(color: Colors.white.withValues(alpha: .07)),
+                      bottom: BorderSide(
+                        color: Colors.white.withValues(alpha: .07),
+                      ),
                     ),
                   ),
                   child: Row(
@@ -135,10 +138,14 @@ class _PatrolImagesDialogView extends StatelessWidget {
                         width: 28,
                         height: 28,
                         decoration: BoxDecoration(
-                          color: _PatrolDialogTheme.primary.withValues(alpha: .10),
+                          color: _PatrolDialogTheme.primary.withValues(
+                            alpha: .10,
+                          ),
                           borderRadius: BorderRadius.circular(9),
                           border: Border.all(
-                            color: _PatrolDialogTheme.primary.withValues(alpha: .24),
+                            color: _PatrolDialogTheme.primary.withValues(
+                              alpha: .24,
+                            ),
                           ),
                         ),
                         child: const Icon(
@@ -199,12 +206,11 @@ class _PatrolImagesDialogView extends StatelessWidget {
                               for (int i = 0; i < names.length; i++) ...[
                                 Expanded(
                                   child: _ImageTile(
-                                    name: names[i],
+                                    names: names,
                                     baseUrl: baseUrl,
                                     e: e,
                                     title: title,
                                     index: i,
-                                    total: names.length,
                                   ),
                                 ),
                                 if (i != names.length - 1)
@@ -225,12 +231,11 @@ class _PatrolImagesDialogView extends StatelessWidget {
                                   childAspectRatio: cols == 1 ? 16 / 10 : 4 / 3,
                                 ),
                             itemBuilder: (_, i) => _ImageTile(
-                              name: names[i],
+                              names: names,
                               baseUrl: baseUrl,
                               e: e,
                               title: title,
                               index: i,
-                              total: names.length,
                             ),
                           ),
                   ),
@@ -272,7 +277,9 @@ class _PatrolImagesDialogView extends StatelessWidget {
                                     _InfoRow2('PIC', e.pic ?? '-'),
                                     Divider(
                                       height: 10,
-                                      color: Colors.white.withValues(alpha: .07),
+                                      color: Colors.white.withValues(
+                                        alpha: .07,
+                                      ),
                                     ),
                                     _InfoRow2(
                                       'Created',
@@ -288,12 +295,16 @@ class _PatrolImagesDialogView extends StatelessWidget {
                                     _InfoRow2('Risk S', e.riskSev),
                                     Divider(
                                       height: 10,
-                                      color: Colors.white.withValues(alpha: .07),
+                                      color: Colors.white.withValues(
+                                        alpha: .07,
+                                      ),
                                     ),
                                     _RiskTotalCard(e.riskTotal),
                                     Divider(
                                       height: 10,
-                                      color: Colors.white.withValues(alpha: .07),
+                                      color: Colors.white.withValues(
+                                        alpha: .07,
+                                      ),
                                     ),
                                     _InfoBlock('Comment', e.comment),
                                     const SizedBox(height: 4),
@@ -366,25 +377,26 @@ class _PatrolImagesDialogView extends StatelessWidget {
 }
 
 class _ImageTile extends StatelessWidget {
-  final String name;
+  final List<String> names;
   final String baseUrl;
   final PatrolReportModel e;
   final String title;
   final int index;
-  final int total;
 
   const _ImageTile({
-    required this.name,
+    required this.names,
     required this.baseUrl,
     required this.e,
     required this.title,
     required this.index,
-    required this.total,
   });
+
+  int get total => names.length;
 
   @override
   Widget build(BuildContext context) {
-    final url = '$baseUrl/images/$name';
+    final urls = [for (final n in names) '$baseUrl/images/$n'];
+    final url = urls[index];
 
     return Material(
       color: Colors.transparent,
@@ -392,11 +404,10 @@ class _ImageTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         onTap: () => FullImageDialog.show(
           context: context,
-          imageUrl: url,
+          imageUrls: urls,
           e: e,
           title: title,
           index: index,
-          total: total,
         ),
         child: Container(
           decoration: BoxDecoration(
@@ -415,7 +426,9 @@ class _ImageTile extends StatelessWidget {
                   height: double.infinity,
                   fit: BoxFit.contain,
                   alignment: Alignment.center,
-                  filterQuality: FilterQuality.high,
+                  // Ảnh gốc ~1920px thu về vài trăm px: medium (mipmap) mịn
+                  // và nét hơn high (cubic không mipmap -> răng cưa).
+                  filterQuality: FilterQuality.medium,
                   gaplessPlayback: true,
                 ),
 
@@ -489,200 +502,662 @@ class _ImageExpandBadge extends StatelessWidget {
 class FullImageDialog {
   static void show({
     required BuildContext context,
-    required String imageUrl,
+    required List<String> imageUrls,
     required PatrolReportModel e,
     required String title,
     required int index,
-    required int total,
   }) {
     showDialog(
       context: context,
       barrierDismissible: true,
-      barrierColor: Colors.black.withValues(alpha: .78),
-      builder: (_) => Dialog(
+      barrierColor: Colors.black.withValues(alpha: .86),
+      builder: (_) => _FullImageView(
+        imageUrls: imageUrls,
+        e: e,
+        title: title,
+        initialIndex: index,
+      ),
+    );
+  }
+}
+
+class _FullImageView extends StatefulWidget {
+  final List<String> imageUrls;
+  final PatrolReportModel e;
+  final String title;
+  final int initialIndex;
+
+  const _FullImageView({
+    required this.imageUrls,
+    required this.e,
+    required this.title,
+    required this.initialIndex,
+  });
+
+  @override
+  State<_FullImageView> createState() => _FullImageViewState();
+}
+
+class _FullImageViewState extends State<_FullImageView> {
+  late int _index = widget.initialIndex.clamp(0, widget.imageUrls.length - 1);
+  final _viewerKey = GlobalKey<_ZoomableNetworkImageState>();
+
+  int get _total => widget.imageUrls.length;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _precacheNeighbours();
+  }
+
+  /// Tải trước ảnh kề để bấm ←/→ hiện ngay.
+  void _precacheNeighbours() {
+    for (final i in [_index - 1, _index + 1]) {
+      if (i >= 0 && i < _total) {
+        precacheImage(NetworkImage(widget.imageUrls[i]), context);
+      }
+    }
+  }
+
+  void _go(int delta) {
+    final next = _index + delta;
+    if (next < 0 || next >= _total) return;
+    setState(() => _index = next);
+    _precacheNeighbours();
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent ev) {
+    if (ev is! KeyDownEvent && ev is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final k = ev.logicalKey;
+    final viewer = _viewerKey.currentState;
+
+    if (k == LogicalKeyboardKey.arrowLeft) {
+      _go(-1);
+    } else if (k == LogicalKeyboardKey.arrowRight) {
+      _go(1);
+    } else if (k == LogicalKeyboardKey.equal ||
+        k == LogicalKeyboardKey.add ||
+        k == LogicalKeyboardKey.numpadAdd) {
+      viewer?.zoomBy(_ZoomableNetworkImageState.stepFactor);
+    } else if (k == LogicalKeyboardKey.minus ||
+        k == LogicalKeyboardKey.numpadSubtract) {
+      viewer?.zoomBy(1 / _ZoomableNetworkImageState.stepFactor);
+    } else if (k == LogicalKeyboardKey.digit0 ||
+        k == LogicalKeyboardKey.numpad0) {
+      viewer?.reset();
+    } else if (k == LogicalKeyboardKey.digit1 ||
+        k == LogicalKeyboardKey.numpad1) {
+      viewer?.zoomNative();
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final e = widget.e;
+
+    return Focus(
+      autofocus: true,
+      onKeyEvent: _onKey,
+      child: Dialog(
         insetPadding: const EdgeInsets.all(4),
         backgroundColor: Colors.transparent,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: _PatrolDialogTheme.dialogGradient,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: Colors.white.withValues(alpha: .14)),
-                boxShadow: [_PatrolDialogTheme.shadow],
-              ),
-              width: MediaQuery.of(context).size.width * 0.992,
-              height: MediaQuery.of(context).size.height * 0.985,
-              child: Column(
-                children: [
-                  // ===== Top bar =====
-                  Container(
-                    height: 48,
-                    // padding: const EdgeInsets.symmetric(horizontal: 8),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: .025),
-                      border: Border(
-                        bottom: BorderSide(
-                          color: Colors.white.withValues(alpha: .07),
-                        ),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.image_outlined,
-                          color: _PatrolDialogTheme.primary,
-                          size: 22,
-                        ),
-                        const SizedBox(width: 7),
-                        Expanded(
-                          child: Text(
-                            '$title • Image ${index + 1}/$total',
-                            style: const TextStyle(
-                              color: _PatrolDialogTheme.text,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => Navigator.pop(context),
-                          style: IconButton.styleFrom(
-                            backgroundColor: Colors.white.withValues(alpha: .045),
-                            foregroundColor: Colors.white70,
-                          ),
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                      ],
+        // Không BackdropFilter ở đây: nền gần như đục sẵn, còn blur toàn màn
+        // hình phải tính lại mỗi frame khi zoom/pan -> giật trên web.
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: _PatrolDialogTheme.dialogGradient,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Colors.white.withValues(alpha: .14)),
+            boxShadow: [_PatrolDialogTheme.shadow],
+          ),
+          width: size.width * 0.992,
+          height: size.height * 0.985,
+          child: Column(
+            children: [
+              // ===== Top bar =====
+              Container(
+                height: 48,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .025),
+                  border: Border(
+                    bottom: BorderSide(
+                      color: Colors.white.withValues(alpha: .07),
                     ),
                   ),
+                ),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 8),
+                    const Icon(
+                      Icons.image_outlined,
+                      color: _PatrolDialogTheme.primary,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        '${widget.title} • Image ${_index + 1}/$_total',
+                        style: const TextStyle(
+                          color: _PatrolDialogTheme.text,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.white.withValues(alpha: .045),
+                        foregroundColor: Colors.white70,
+                      ),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+              ),
 
-                  // ===== Body =====
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, c) {
-                        final isWide = c.maxWidth >= 1100;
+              // ===== Body =====
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, c) {
+                    final isWide = c.maxWidth >= 1100;
 
-                        Widget imageView = Container(
-                          margin: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            gradient: _PatrolDialogTheme.imageGlassGradient,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: .16),
+                    final imageView = Container(
+                      margin: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        gradient: _PatrolDialogTheme.imageGlassGradient,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: .16),
+                        ),
+                        boxShadow: [_PatrolDialogTheme.glassShadow],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(13),
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: _ZoomableNetworkImage(
+                                key: _viewerKey,
+                                url: widget.imageUrls[_index],
+                              ),
                             ),
-                            boxShadow: [_PatrolDialogTheme.glassShadow],
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(3),
-                            child: Center(
-                              child: InteractiveViewer(
-                                minScale: 0.5,
-                                maxScale: 8,
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(18),
-                                  child: Image.network(
-                                    imageUrl,
-                                    fit: BoxFit.contain,
-                                    filterQuality: FilterQuality.high,
-                                    errorBuilder: (_, __, ___) => Center(
-                                      child: Text(
-                                        'Cannot load image\n$imageUrl',
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          color: Colors.red,
-                                        ),
-                                      ),
-                                    ),
-                                    loadingBuilder: (_, w, p) {
-                                      if (p == null) return w;
-                                      return const Center(
-                                        child: CircularProgressIndicator(),
-                                      );
-                                    },
+                            if (_total > 1) ...[
+                              Positioned(
+                                left: 8,
+                                top: 0,
+                                bottom: 0,
+                                child: Center(
+                                  child: _NavButton(
+                                    icon: Icons.chevron_left_rounded,
+                                    tooltip: 'Previous (←)',
+                                    onPressed: _index > 0
+                                        ? () => _go(-1)
+                                        : null,
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
-                        );
-
-                        Widget leftInfo = _InfoPanelLeft(e: e);
-                        Widget rightInfo = _InfoPanelRight(e: e);
-
-                        if (!isWide) {
-                          return Column(
-                            children: [
-                              Expanded(flex: 6, child: imageView),
-                              Divider(
-                                height: 1,
-                                color: Colors.white.withValues(alpha: .07),
-                              ),
-                              Expanded(
-                                flex: 4,
-                                child: SingleChildScrollView(
-                                  padding: const EdgeInsets.all(3),
-                                  child: Column(
-                                    children: [
-                                      leftInfo,
-                                      const SizedBox(height: 4),
-                                      rightInfo,
-                                    ],
+                              Positioned(
+                                right: 8,
+                                top: 0,
+                                bottom: 0,
+                                child: Center(
+                                  child: _NavButton(
+                                    icon: Icons.chevron_right_rounded,
+                                    tooltip: 'Next (→)',
+                                    onPressed: _index < _total - 1
+                                        ? () => _go(1)
+                                        : null,
                                   ),
                                 ),
                               ),
                             ],
-                          );
-                        }
-
-                        return Row(
-                          children: [
-                            // LEFT
-                            SizedBox(
-                              width: 285,
-                              child: SingleChildScrollView(
-                                padding: const EdgeInsets.all(3),
-                                child: leftInfo,
-                              ),
-                            ),
-                            VerticalDivider(
-                              width: 1,
-                              color: Colors.white.withValues(alpha: .07),
-                            ),
-
-                            // IMAGE
-                            Expanded(child: imageView),
-
-                            VerticalDivider(
-                              width: 1,
-                              color: Colors.white.withValues(alpha: .07),
-                            ),
-
-                            // RIGHT
-                            SizedBox(
-                              width: 340,
-                              child: SingleChildScrollView(
-                                padding: const EdgeInsets.all(3),
-                                child: rightInfo,
-                              ),
-                            ),
                           ],
-                        );
-                      },
-                    ),
-                  ),
-                ],
+                        ),
+                      ),
+                    );
+
+                    final leftInfo = _InfoPanelLeft(e: e);
+                    final rightInfo = _InfoPanelRight(e: e);
+
+                    if (!isWide) {
+                      return Column(
+                        children: [
+                          Expanded(flex: 6, child: imageView),
+                          Divider(
+                            height: 1,
+                            color: Colors.white.withValues(alpha: .07),
+                          ),
+                          Expanded(
+                            flex: 4,
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.all(3),
+                              child: Column(
+                                children: [
+                                  leftInfo,
+                                  const SizedBox(height: 4),
+                                  rightInfo,
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+
+                    return Row(
+                      children: [
+                        SizedBox(
+                          width: 285,
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.all(3),
+                            child: leftInfo,
+                          ),
+                        ),
+                        VerticalDivider(
+                          width: 1,
+                          color: Colors.white.withValues(alpha: .07),
+                        ),
+                        Expanded(child: imageView),
+                        VerticalDivider(
+                          width: 1,
+                          color: Colors.white.withValues(alpha: .07),
+                        ),
+                        SizedBox(
+                          width: 340,
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.all(3),
+                            child: rightInfo,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _NavButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  const _NavButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      iconSize: 30,
+      style: IconButton.styleFrom(
+        backgroundColor: const Color(0xB30F1B2B),
+        foregroundColor: Colors.white,
+        disabledBackgroundColor: const Color(0x400F1B2B),
+        disabledForegroundColor: Colors.white24,
+        side: BorderSide(color: Colors.white.withValues(alpha: .16)),
+      ),
+      icon: Icon(icon),
+    );
+  }
+}
+
+/// Xem ảnh có zoom:
+/// - Lăn chuột / pinch / kéo để zoom-pan; double-click (double-tap) zoom vào
+///   đúng điểm bấm, bấm lại để về vừa khung.
+/// - Thanh công cụ: −, %, +, Fit, 1:1 (1 px ảnh = 1 px màn hình) + độ phân
+///   giải gốc. Phím: + − 0 1.
+/// - Đổi FilterQuality theo mức zoom để không nhoè: thu nhỏ = medium
+///   (mipmap); phóng vừa = high (cubic); phóng sâu (≥ [_pixelatedFrom] px màn
+///   hình / px ảnh) = none -> thấy rõ từng pixel thay vì một mảng mờ.
+class _ZoomableNetworkImage extends StatefulWidget {
+  final String url;
+
+  const _ZoomableNetworkImage({super.key, required this.url});
+
+  @override
+  State<_ZoomableNetworkImage> createState() => _ZoomableNetworkImageState();
+}
+
+class _ZoomableNetworkImageState extends State<_ZoomableNetworkImage>
+    with SingleTickerProviderStateMixin {
+  static const double stepFactor = 1.5;
+
+  /// Zoom tối đa: 1 px ảnh = bấy nhiêu px màn hình.
+  static const double _maxScreenPxPerImagePx = 8;
+
+  /// Từ mức này trở lên vẽ nearest-neighbor (nét từng pixel).
+  static const double _pixelatedFrom = 4;
+
+  final _tc = TransformationController();
+  late final AnimationController _anim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+  )..addListener(_onAnimTick);
+  Animation<Matrix4>? _animation;
+
+  ImageStream? _stream;
+  ImageStreamListener? _listener;
+  Size? _imageSize;
+
+  Size _viewport = Size.zero;
+  Size _fitted = Size.zero;
+  double _dpr = 1;
+  Offset? _tapPos;
+  FilterQuality _quality = FilterQuality.medium;
+
+  double get _scale => _tc.value.getMaxScaleOnAxis();
+
+  /// Scale tại đó 1 px ảnh = 1 px thiết bị.
+  double get _nativeScale {
+    final img = _imageSize;
+    if (img == null || _fitted.width <= 0) return 1;
+    return img.width / (_fitted.width * _dpr);
+  }
+
+  double get _maxScale =>
+      math.max(4.0, _nativeScale * _maxScreenPxPerImagePx).clamp(4.0, 80.0);
+
+  @override
+  void initState() {
+    super.initState();
+    _tc.addListener(_onTransform);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _dpr = MediaQuery.devicePixelRatioOf(context);
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ZoomableNetworkImage old) {
+    super.didUpdateWidget(old);
+    if (old.url != widget.url) {
+      _anim.stop();
+      _tc.value = Matrix4.identity();
+      _imageSize = null;
+      _resolve();
+    }
+  }
+
+  @override
+  void dispose() {
+    _unlisten();
+    _anim.dispose();
+    _tc.dispose();
+    super.dispose();
+  }
+
+  /// Lấy kích thước thật của ảnh (cùng provider với Image bên dưới -> cache
+  /// chung, không tải 2 lần).
+  void _resolve() {
+    final stream = NetworkImage(
+      widget.url,
+    ).resolve(createLocalImageConfiguration(context));
+    if (stream.key == _stream?.key) return;
+    _unlisten();
+    _listener = ImageStreamListener((info, _) {
+      final size = Size(
+        info.image.width.toDouble(),
+        info.image.height.toDouble(),
+      );
+      info.dispose();
+      if (mounted && size != _imageSize) setState(() => _imageSize = size);
+    }, onError: (_, __) {});
+    _stream = stream..addListener(_listener!);
+  }
+
+  void _unlisten() {
+    final l = _listener;
+    if (l != null) _stream?.removeListener(l);
+    _listener = null;
+    _stream = null;
+  }
+
+  FilterQuality _qualityFor(double scale) {
+    final screenPxPerImagePx = scale / _nativeScale;
+    if (screenPxPerImagePx < 1) return FilterQuality.medium;
+    if (screenPxPerImagePx < _pixelatedFrom) return FilterQuality.high;
+    return FilterQuality.none;
+  }
+
+  void _onTransform() {
+    // Chỉ rebuild ảnh khi đổi mức lọc, không phải mỗi frame zoom.
+    if (_qualityFor(_scale) != _quality) setState(() {});
+  }
+
+  void _onAnimTick() {
+    final a = _animation;
+    if (a != null) _tc.value = a.value;
+  }
+
+  /// Ma trận zoom [scale] mà điểm [focal] (toạ độ khung) đứng yên, kẹp trong
+  /// biên khung như InteractiveViewer.
+  Matrix4 _matrixFor(double scale, Offset focal) {
+    final s = scale.clamp(1.0, _maxScale);
+    final scene = _tc.toScene(focal);
+    final tx = (focal.dx - scene.dx * s)
+        .clamp(_viewport.width * (1 - s), 0.0)
+        .toDouble();
+    final ty = (focal.dy - scene.dy * s)
+        .clamp(_viewport.height * (1 - s), 0.0)
+        .toDouble();
+    return Matrix4.diagonal3Values(s, s, 1)..setTranslationRaw(tx, ty, 0);
+  }
+
+  void _animateTo(Matrix4 target) {
+    _animation = Matrix4Tween(
+      begin: _tc.value,
+      end: target,
+    ).animate(CurvedAnimation(parent: _anim, curve: Curves.easeOutCubic));
+    _anim.forward(from: 0);
+  }
+
+  Offset get _center => _viewport.center(Offset.zero);
+
+  void zoomBy(double factor) =>
+      _animateTo(_matrixFor(_scale * factor, _center));
+
+  void reset() => _animateTo(Matrix4.identity());
+
+  void zoomNative() {
+    if (_imageSize == null) return;
+    _animateTo(_matrixFor(_nativeScale, _center));
+  }
+
+  void _onDoubleTap() {
+    if (_scale > 1.05) {
+      reset();
+      return;
+    }
+    // Vào thẳng 1:1 (tối thiểu 2.5x) tại điểm bấm.
+    _animateTo(_matrixFor(math.max(_nativeScale, 2.5), _tapPos ?? _center));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        _viewport = c.biggest;
+        final img = _imageSize;
+        _fitted = img == null
+            ? Size.zero
+            : applyBoxFit(BoxFit.contain, img, _viewport).destination;
+        _quality = _qualityFor(_scale);
+
+        final image = Image(
+          image: NetworkImage(widget.url),
+          fit: BoxFit.contain,
+          filterQuality: _quality,
+          gaplessPlayback: true,
+          errorBuilder: (_, __, ___) => Center(
+            child: Text(
+              'Cannot load image\n${widget.url}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.red),
+            ),
+          ),
+          loadingBuilder: (_, w, p) =>
+              p == null ? w : const Center(child: CircularProgressIndicator()),
+        );
+
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                onDoubleTapDown: (d) => _tapPos = d.localPosition,
+                onDoubleTap: _onDoubleTap,
+                child: InteractiveViewer(
+                  transformationController: _tc,
+                  minScale: 1,
+                  maxScale: _maxScale,
+                  onInteractionStart: (_) => _anim.stop(),
+                  child: SizedBox.expand(child: image),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 10,
+              child: Center(child: _toolbar()),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _toolbar() {
+    return ValueListenableBuilder<Matrix4>(
+      valueListenable: _tc,
+      builder: (context, m, _) {
+        final s = m.getMaxScaleOnAxis();
+        final img = _imageSize;
+        final atNative = img != null && (s - _nativeScale).abs() < 0.01;
+        // Chỉ hiện khi đang zoom; ở mức vừa khung thì ẩn để không che ảnh.
+        final zoomed = s > 1.001;
+
+        return IgnorePointer(
+          ignoring: !zoomed,
+          child: AnimatedOpacity(
+            opacity: zoomed ? 1 : 0,
+            duration: const Duration(milliseconds: 180),
+            child: _toolbarBody(s, img, atNative),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _toolbarBody(double s, Size? img, bool atNative) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      decoration: BoxDecoration(
+        color: const Color(0xD90F1B2B),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white.withValues(alpha: .16)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _toolBtn(
+            Icons.remove_rounded,
+            'Zoom out (−)',
+            s > 1.001 ? () => zoomBy(1 / stepFactor) : null,
+          ),
+          SizedBox(
+            width: 58,
+            child: Text(
+              '${(s * 100).round()}%',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          _toolBtn(
+            Icons.add_rounded,
+            'Zoom in (+)',
+            s < _maxScale - 0.001 ? () => zoomBy(stepFactor) : null,
+          ),
+          Container(
+            width: 1,
+            height: 20,
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            color: Colors.white24,
+          ),
+          _toolBtn(
+            Icons.fit_screen_rounded,
+            'Fit (0)',
+            s > 1.001 ? reset : null,
+          ),
+          Tooltip(
+            message: 'Actual pixels (1)',
+            child: TextButton(
+              onPressed: img == null || atNative ? null : zoomNative,
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.white,
+                disabledForegroundColor: Colors.white38,
+                minimumSize: const Size(40, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              child: const Text(
+                '1:1',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+          if (img != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 4, right: 10),
+              child: Text(
+                '${img.width.round()}×${img.height.round()}',
+                style: const TextStyle(
+                  color: Colors.white54,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _toolBtn(IconData icon, String tooltip, VoidCallback? onPressed) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, size: 20),
+      color: Colors.white,
+      disabledColor: Colors.white30,
+      visualDensity: VisualDensity.compact,
     );
   }
 }
