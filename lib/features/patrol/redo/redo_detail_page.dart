@@ -685,6 +685,8 @@ class _RedoDetailPageState extends State<RedoDetailPage> {
                     img,
                     width: 56,
                     height: 56,
+                    // Decode theo kích thước hiển thị (~3x), không giữ ảnh gốc.
+                    cacheWidth: 168,
                     fit: BoxFit.cover,
                   ),
                 ),

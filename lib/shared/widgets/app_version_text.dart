@@ -9,7 +9,11 @@ class AppVersionText extends StatelessWidget {
 
   const AppVersionText({super.key, this.animate = true});
 
-  Future<String> _getVersion() async {
+  /// Tải 1 lần cho cả phiên. Trước đây future tạo trong build: mỗi lần màn
+  /// cha rebuild (vd. gõ phím ở login) lại tải version.json và nháy "V...".
+  static final Future<String> _version = _getVersion();
+
+  static Future<String> _getVersion() async {
     final info = await PackageInfo.fromPlatform();
     // info.version = 1.9.4, info.buildNumber = 58
     // return 'V${info.version}+${info.buildNumber}';
@@ -19,7 +23,7 @@ class AppVersionText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<String>(
-      future: _getVersion(),
+      future: _version,
       builder: (_, snap) {
         final text = snap.data ?? 'V...';
         return EmbossGlowTitle(text: text, fontSize: 13, animate: animate);

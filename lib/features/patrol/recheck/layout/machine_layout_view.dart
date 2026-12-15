@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'package:chuphinh/features/patrol/recheck/layout/machine_layout.dart';
+import 'package:chuphinh/shared/animations/ambient_loop.dart';
 
 /// Máy cần tô sáng trên layout.
 class LayoutMarker {
@@ -42,14 +43,13 @@ class MachineLayoutView extends StatefulWidget {
 }
 
 class MachineLayoutViewState extends State<MachineLayoutView>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, AmbientLoopStateMixin {
   final TransformationController _transform = TransformationController();
 
-  /// Nhịp sáng của máy cần recheck (2s/chu kỳ).
-  late final AnimationController _pulse = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 2),
-  );
+  /// Nhịp sáng của máy cần recheck (2s/chu kỳ), ~30fps theo [AmbientClock]:
+  /// bản vẽ lớn + ColorFilter vẽ lại mỗi frame nên giảm nửa số frame.
+  /// Tắt animation / route bị che: tự dừng.
+  late final AmbientLoop _pulse = ambientLoop(const Duration(seconds: 2));
 
   AnimationController? _zoomAnim;
   Size _viewport = Size.zero;
@@ -79,11 +79,6 @@ class MachineLayoutViewState extends State<MachineLayoutView>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _dpr = MediaQuery.devicePixelRatioOf(context);
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _pulse.stop();
-    } else if (!_pulse.isAnimating) {
-      _pulse.repeat();
-    }
   }
 
   /// Bản vẽ hiển thị rộng hơn ảnh overview (px thật) -> đổi sang ảnh gốc;
@@ -112,7 +107,6 @@ class MachineLayoutViewState extends State<MachineLayoutView>
   @override
   void dispose() {
     _zoomAnim?.dispose();
-    _pulse.dispose();
     _transform
       ..removeListener(_syncImage)
       ..dispose();

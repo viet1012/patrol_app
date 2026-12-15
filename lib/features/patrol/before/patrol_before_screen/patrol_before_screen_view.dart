@@ -112,8 +112,9 @@ extension _PatrolBeforeScreenView on _PatrolBeforeScreenState {
                                     image,
                                     width: 50,
                                     height: 50,
-                                    cacheWidth: 100,
-                                    cacheHeight: 100,
+                                    // Chỉ cacheWidth: đặt cả 2 cạnh thì ảnh
+                                    // không vuông (ảnh upload) bị méo.
+                                    cacheWidth: 150,
                                     fit: BoxFit.cover,
                                     gaplessPlayback: true,
                                     filterQuality: FilterQuality.low,

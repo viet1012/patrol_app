@@ -2,16 +2,16 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 
+import 'package:chuphinh/shared/animations/ambient_loop.dart';
 import 'package:chuphinh/shared/festival/festival_shapes.dart';
 import 'package:chuphinh/shared/festival/festival_theme.dart';
 
 /// Nền trang theo mùa lễ: gradient + hoạ tiết tĩnh + hạt chuyển động nhẹ.
 ///
 /// Mọi hoạ tiết nằm SAU [child] và bỏ qua thao tác chạm, nên không che chữ.
-/// Hạt cập nhật ~30fps trong RepaintBoundary riêng; tắt animation hệ thống
-/// thì vẽ 1 khung tĩnh. Route bị che: TickerMode tự dừng ticker.
+/// Hạt cập nhật ~30fps theo [AmbientClock] (không xin frame mỗi vsync như
+/// Ticker); tắt animation hệ thống thì vẽ 1 khung tĩnh. Route bị che: dừng.
 class FestivalBackdrop extends StatefulWidget {
   final Widget child;
 
@@ -35,16 +35,12 @@ class FestivalBackdrop extends StatefulWidget {
 }
 
 class _FestivalBackdropState extends State<FestivalBackdrop>
-    with SingleTickerProviderStateMixin {
-  static const _frameGap = Duration(milliseconds: 33);
-
+    with AmbientLoopStateMixin {
   /// Khung tĩnh khi tắt animation: chọn thời điểm hạt đã rải đều màn hình.
   static const _staticSeconds = 37.0;
 
-  final ValueNotifier<double> _clock = ValueNotifier<double>(_staticSeconds);
-  late final Ticker _ticker = createTicker(_onTick);
-  Duration _lastTick = Duration.zero;
-  double _base = _staticSeconds;
+  /// Số giây cho painter; chỉ chạy khi painter hạt đang hiển thị.
+  late final AmbientLoop _clock = ambientSeconds(offset: _staticSeconds);
 
   late FestivalTheme _theme;
   late List<_Particle> _particles;
@@ -59,23 +55,7 @@ class _FestivalBackdropState extends State<FestivalBackdrop>
   @override
   void didUpdateWidget(covariant FestivalBackdrop oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.theme != widget.theme) {
-      _applyTheme();
-      _syncTicker();
-    }
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _syncTicker();
-  }
-
-  @override
-  void dispose() {
-    _ticker.dispose();
-    _clock.dispose();
-    super.dispose();
+    if (oldWidget.theme != widget.theme) _applyTheme();
   }
 
   void _applyTheme() {
@@ -83,27 +63,6 @@ class _FestivalBackdropState extends State<FestivalBackdrop>
     final rnd = math.Random(_theme.festival.index * 97 + 13);
     _particles = _Particle.generate(_theme.motif, rnd);
     _extras = _Particle.generateExtras(_theme.motif, rnd);
-  }
-
-  void _syncTicker() {
-    final animate =
-        _theme.motif != FestivalMotif.none &&
-        !MediaQuery.disableAnimationsOf(context);
-    if (animate) {
-      if (!_ticker.isActive) {
-        _lastTick = Duration.zero;
-        _ticker.start();
-      }
-    } else if (_ticker.isActive) {
-      _ticker.stop();
-      _base = _clock.value;
-    }
-  }
-
-  void _onTick(Duration elapsed) {
-    if (elapsed - _lastTick < _frameGap) return;
-    _lastTick = elapsed;
-    _clock.value = _base + elapsed.inMicroseconds / 1e6;
   }
 
   @override

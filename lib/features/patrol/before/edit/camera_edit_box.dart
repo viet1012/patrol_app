@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:html' as html;
 import 'dart:math' as math;
-import 'dart:ui';
 import 'dart:ui_web' as ui_web;
 
 import 'package:chuphinh/core/socket/stt_web_socket.dart';
@@ -300,6 +299,7 @@ class CameraEditBoxState extends State<CameraEditBox>
                         _capturedImages[index],
                         width: 80,
                         height: 80,
+                        cacheWidth: 240,
                         fit: BoxFit.cover,
                       ),
                     ),
@@ -358,9 +358,11 @@ class CameraEditBoxState extends State<CameraEditBox>
                       )
                     : const Center(child: CircularProgressIndicator()),
 
-                BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-                  child: Container(color: Colors.white.withValues(alpha: 0.08)),
+                // Chỉ tint nhẹ. Trước đây là BackdropFilter blur toàn khung:
+                // trên web blur không áp được lên <video> (HtmlElementView) mà
+                // vẫn tốn một lớp blur toàn khung mỗi frame.
+                IgnorePointer(
+                  child: ColoredBox(color: Colors.white.withValues(alpha: 0.08)),
                 ),
 
                 AnimatedBuilder(

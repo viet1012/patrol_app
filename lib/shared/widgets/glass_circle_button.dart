@@ -1,6 +1,11 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 
+/// Nút tròn kiểu kính đặt trên khung camera.
+///
+/// Không dùng BackdropFilter: trên Flutter Web, <video> của camera là
+/// HtmlElementView nên blur không áp được lên hình camera (nhìn y như không
+/// blur), nhưng vẫn tốn 1 lớp blur mỗi frame cho mỗi nút. Gradient + viền
+/// giữ nguyên cảm giác kính.
 class GlassCircleButton extends StatelessWidget {
   final double size;
   final Widget? child;
@@ -15,6 +20,28 @@ class GlassCircleButton extends StatelessWidget {
     this.onTap,
   });
 
+  static final _glass = BoxDecoration(
+    shape: BoxShape.circle,
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        Colors.white.withValues(alpha: 0.35),
+        Colors.white.withValues(alpha: 0.10),
+      ],
+    ),
+  );
+
+  static final _highlight = BoxDecoration(
+    shape: BoxShape.circle,
+    gradient: RadialGradient(
+      center: const Alignment(-0.4, -0.4),
+      radius: 1.1,
+      colors: [Colors.white.withValues(alpha: 0.35), Colors.transparent],
+    ),
+    border: Border.all(color: Colors.white.withValues(alpha: 0.55), width: 1.5),
+  );
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -25,7 +52,6 @@ class GlassCircleButton extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           boxShadow: [
-            // 🌫 Outer soft shadow
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.25),
               blurRadius: 20,
@@ -33,68 +59,22 @@ class GlassCircleButton extends StatelessWidget {
             ),
           ],
         ),
-        child: ClipOval(
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              // 🧊 BACKDROP BLUR
-              BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                child: Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    // 🌈 Glass gradient
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Colors.white.withValues(alpha: 0.35),
-                        Colors.white.withValues(alpha: 0.10),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-              // ✨ INNER HIGHLIGHT
-              Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    center: const Alignment(-0.4, -0.4),
-                    radius: 1.1,
-                    colors: [
-                      Colors.white.withValues(alpha: 0.35),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-
-              // 🪟 GLASS BORDER
-              Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.55),
-                    width: 1.5,
-                  ),
-                ),
-              ),
-
-              // 🔄 LOADING OR CONTENT
-              if (showProgress)
-                const SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 3,
-                    color: Colors.white,
-                  ),
-                )
-              else
-                child ?? const SizedBox.shrink(),
-            ],
+        child: DecoratedBox(
+          decoration: _glass,
+          child: DecoratedBox(
+            decoration: _highlight,
+            child: Center(
+              child: showProgress
+                  ? const SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 3,
+                        color: Colors.white,
+                      ),
+                    )
+                  : child ?? const SizedBox.shrink(),
+            ),
           ),
         ),
       ),
