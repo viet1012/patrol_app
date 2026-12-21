@@ -102,6 +102,12 @@ class PatrolReportTableColumns {
         valueGetter: (e) => e.machine,
       ),
       PatrolReportColumnSpec(
+        label: 'Machine Name',
+        width: 160,
+        align: TextAlign.left,
+        valueGetter: (e) => e.machineName ?? '',
+      ),
+      PatrolReportColumnSpec(
         label: 'Patrol User',
         width: 150,
         align: TextAlign.left,

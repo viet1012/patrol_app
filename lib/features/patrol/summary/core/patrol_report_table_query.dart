@@ -58,6 +58,7 @@ class PatrolReportTableQuery {
           row.division,
           row.area,
           row.machine,
+          row.machineName ?? '',
           row.comment,
           row.countermeasure,
           row.checkInfo,

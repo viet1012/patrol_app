@@ -77,6 +77,8 @@ class PatrolReportRow extends StatelessWidget {
         return text(r.area);
       case 'Machine':
         return text(r.machine);
+      case 'Machine Name':
+        return text(r.machineName);
       case 'Patrol User':
         return text(r.patrol_user);
       case 'Img(B)':

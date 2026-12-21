@@ -9,6 +9,7 @@ class PatrolReportModel {
   final String division;
   final String area;
   final String machine;
+  final String? machineName;
 
   final String riskFreq;
   final String riskProb;
@@ -75,6 +76,7 @@ class PatrolReportModel {
     required this.division,
     required this.area,
     required this.machine,
+    this.machineName,
     required this.riskFreq,
     required this.riskProb,
     required this.riskSev,
@@ -317,6 +319,9 @@ class PatrolReportModel {
       division: json['division']?.toString() ?? '',
       area: json['area']?.toString() ?? '',
       machine: json['machine']?.toString() ?? '',
+      machineName: parseNullableString(
+        getJsonValue(json, const ['machineName', 'machine_name']),
+      ),
 
       riskFreq:
           getJsonValue(json, const ['riskFreq', 'risk_freq'])?.toString() ?? '',
@@ -428,6 +433,7 @@ class PatrolReportModel {
     String? division,
     String? area,
     String? machine,
+    String? machineName,
     String? riskFreq,
     String? riskProb,
     String? riskSev,
@@ -477,6 +483,7 @@ class PatrolReportModel {
       division: division ?? this.division,
       area: area ?? this.area,
       machine: machine ?? this.machine,
+      machineName: machineName ?? this.machineName,
 
       riskFreq: riskFreq ?? this.riskFreq,
       riskProb: riskProb ?? this.riskProb,

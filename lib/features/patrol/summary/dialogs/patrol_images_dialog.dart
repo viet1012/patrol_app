@@ -269,6 +269,10 @@ class _PatrolImagesDialogView extends StatelessWidget {
                                     _InfoRow2('Division', e.division),
                                     _InfoRow2('Area', e.area),
                                     _InfoRow2('Machine', e.machine),
+                                    _InfoRow2(
+                                      'Machine Name',
+                                      e.machineName ?? '-',
+                                    ),
                                     _InfoRow2('PIC', e.pic ?? '-'),
                                     Divider(
                                       height: 10,
@@ -318,6 +322,10 @@ class _PatrolImagesDialogView extends StatelessWidget {
                                         _InfoRow2('Division', e.division),
                                         _InfoRow2('Area', e.area),
                                         _InfoRow2('Machine', e.machine),
+                                        _InfoRow2(
+                                          'Machine Name',
+                                          e.machineName ?? '-',
+                                        ),
                                         _InfoRow2('PIC', e.pic ?? '-'),
                                         _InfoRow2(
                                           'Due',
@@ -705,6 +713,7 @@ class _InfoPanelLeft extends StatelessWidget {
           _InfoRow2('Division', e.division),
           _InfoRow2('Area', e.area),
           _InfoRow2('Machine', e.machine),
+          _InfoRow2('Machine Name', e.machineName ?? '-'),
           _InfoRow2('Patrol User', e.patrol_user ?? '-'),
           _InfoRow2('PIC', e.pic ?? '-'),
           Divider(height: 10, color: Colors.white.withValues(alpha: .07)),
