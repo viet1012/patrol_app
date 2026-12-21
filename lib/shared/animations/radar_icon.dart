@@ -176,23 +176,28 @@ class _RadarPainter extends CustomPainter {
   }
 }
 
-/// Vạch quét ngang chạy lên xuống, dùng chung controller 12s (chu kỳ 2s).
+/// Vạch quét ngang chạy lên xuống. Mặc định dùng chung nhịp 12s của màn home
+/// ([cycles] = 6 -> chu kỳ 2s).
 class ScanLinePainter extends CustomPainter {
-  static const _cycles = 6;
-
   final Animation<double> animation;
   final Color color;
+
+  /// Số lượt lên-xuống trong một vòng của [animation].
+  final int cycles;
 
   final Paint _linePaint = Paint()
     ..strokeWidth = 1.5
     ..strokeCap = StrokeCap.round;
 
-  ScanLinePainter({required this.animation, required this.color})
-    : super(repaint: animation);
+  ScanLinePainter({
+    required this.animation,
+    required this.color,
+    this.cycles = 6,
+  }) : super(repaint: animation);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final t = (animation.value * _cycles) % 1;
+    final t = (animation.value * cycles) % 1;
     final y = (t < .5 ? t * 2 : 2 - t * 2) * size.height;
 
     _linePaint.color = color.withValues(alpha: .6);
@@ -201,6 +206,8 @@ class ScanLinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant ScanLinePainter oldDelegate) {
-    return oldDelegate.animation != animation || oldDelegate.color != color;
+    return oldDelegate.animation != animation ||
+        oldDelegate.color != color ||
+        oldDelegate.cycles != cycles;
   }
 }

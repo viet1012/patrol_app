@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'package:chuphinh/shared/animations/ambient_loop.dart';
 import 'package:chuphinh/shared/festival/festival_shapes.dart';
 import 'package:chuphinh/shared/festival/festival_theme.dart';
 
@@ -168,30 +169,14 @@ class FestivalOrnament extends StatefulWidget {
 }
 
 class _FestivalOrnamentState extends State<FestivalOrnament>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 3600),
+    with AmbientLoopStateMixin {
+  /// Nhịp chung ~30fps (xem [AmbientClock]); không có vật treo thì không
+  /// có painter lắng nghe -> không chạy.
+  late final AmbientLoop _ctrl = ambientLoop(
+    const Duration(milliseconds: 3600),
   );
 
   FestivalTheme get _theme => widget.theme ?? FestivalTheme.current;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (FestivalOrnament.hasOrnament(_theme) &&
-        !MediaQuery.disableAnimationsOf(context)) {
-      if (!_ctrl.isAnimating) _ctrl.repeat();
-    } else {
-      _ctrl.stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {

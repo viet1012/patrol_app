@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -231,12 +232,22 @@ class _EditImageItemState extends State<EditImageItem> {
             onTap: _openViewer,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(14),
-              child: Image.network(
-                imageUrl,
-                fit: BoxFit.cover,
-                width: double.infinity,
-                height: double.infinity,
-                // headers: {'ngrok-skip-browser-warning': 'true'},
+              // Decode theo kích thước ô; viewer phóng to vẫn dùng ảnh gốc.
+              child: LayoutBuilder(
+                builder: (context, constraints) => Image.network(
+                  imageUrl,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: double.infinity,
+                  // BoxFit.cover: lấy cạnh lớn để ảnh không bị phóng.
+                  cacheWidth:
+                      constraints.hasBoundedWidth &&
+                          constraints.hasBoundedHeight
+                      ? (math.max(constraints.maxWidth, constraints.maxHeight) *
+                                MediaQuery.devicePixelRatioOf(context))
+                            .round()
+                      : null,
+                ),
               ),
             ),
           ),

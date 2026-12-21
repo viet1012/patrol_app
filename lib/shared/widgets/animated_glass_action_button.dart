@@ -1,7 +1,7 @@
 import 'dart:math' as math;
-import 'dart:ui';
 import 'package:flutter/material.dart';
 
+import 'package:chuphinh/shared/animations/ambient_loop.dart';
 import 'package:chuphinh/shared/animations/radar_icon.dart';
 
 class AnimatedGlassActionButton extends StatefulWidget {
@@ -120,6 +120,11 @@ class _AnimatedGlassActionButtonState extends State<AnimatedGlassActionButton>
   }
 }
 
+/// Nút quét QR ở màn home: viền có vệt sáng chạy + vạch quét trên icon.
+///
+/// Không BackdropFilter: nút nằm trên nền có hạt chuyển động nên blur phải
+/// tính lại mỗi frame (rất nặng trên Flutter Web). Animation chạy theo
+/// [AmbientClock] (~30fps) và chỉ repaint lớp viền, không rebuild cây con.
 class QrScanGlassButton extends StatefulWidget {
   final VoidCallback? onTap;
   final bool enabled;
@@ -137,8 +142,8 @@ class QrScanGlassButton extends StatefulWidget {
   final Color lineColor;
   final Duration duration;
 
-  /// Controller dùng chung (12s) của màn cha. Có giá trị -> vẽ vạch quét
-  /// mảnh bằng [ScanLinePainter] thay cho vạch quét nội bộ.
+  /// Nhịp dùng chung (12s) của màn cha. Có giá trị -> vẽ vạch quét
+  /// mảnh bằng [ScanLinePainter].
   final Animation<double>? scanAnimation;
 
   /// Border animation
@@ -167,152 +172,67 @@ class QrScanGlassButton extends StatefulWidget {
 }
 
 class _QrScanGlassButtonState extends State<QrScanGlassButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(vsync: this, duration: widget.duration);
-
-    if (widget.enabled) {
-      _ctrl.repeat(reverse: true);
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant QrScanGlassButton oldWidget) {
-    super.didUpdateWidget(oldWidget);
-
-    if (!widget.enabled) {
-      _ctrl.stop();
-    } else if (!_ctrl.isAnimating) {
-      _ctrl.repeat(reverse: true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
+    with AmbientLoopStateMixin {
+  late final AmbientLoop _border = ambientLoop(widget.duration, reverse: true);
 
   @override
   Widget build(BuildContext context) {
+    // Nền đậm hơn một chút để bù cho việc bỏ blur.
     final bg =
         widget.backgroundColor ??
-        Colors.white.withValues(alpha: widget.enabled ? 0.08 : 0.04);
+        Colors.white.withValues(alpha: widget.enabled ? 0.12 : 0.05);
 
     return Padding(
       padding: widget.padding,
       child: InkWell(
         borderRadius: BorderRadius.circular(widget.radius),
         onTap: widget.enabled ? widget.onTap : null,
-        child: AnimatedBuilder(
-          animation: _ctrl,
-          builder: (context, _) {
-            final t = _ctrl.value; // 0..1
-
-            // border nhấp nháy + glow theo t
-            final baseOpacity = widget.enabled ? 0.44 : 0.10;
-            final pulse =
-                (0.35 + 0.65 * (0.5 + 0.5 * math.sin(t * math.pi * 2)));
-            final borderOpacity = (baseOpacity + 0.35 * pulse).clamp(0.0, 1.0);
-
-            return CustomPaint(
-              painter: _AnimatedBorderPainter(
-                t: t,
-                radius: widget.radius,
-                borderWidth: widget.borderWidth,
-                color: widget.borderColor.withValues(alpha: borderOpacity),
-                enabled: widget.enabled,
-              ),
-              child: ClipRRect(
+        child: RepaintBoundary(
+          child: CustomPaint(
+            painter: _AnimatedBorderPainter(
+              animation: widget.enabled ? _border : null,
+              radius: widget.radius,
+              borderWidth: widget.borderWidth,
+              color: widget.borderColor,
+              enabled: widget.enabled,
+            ),
+            child: Container(
+              padding: EdgeInsets.all(widget.innerPadding),
+              decoration: BoxDecoration(
+                color: bg,
                 borderRadius: BorderRadius.circular(widget.radius),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                  child: Container(
-                    padding: EdgeInsets.all(widget.innerPadding),
-                    decoration: BoxDecoration(
-                      color: bg,
-                      borderRadius: BorderRadius.circular(widget.radius),
+              ),
+              child: SizedBox(
+                width: widget.iconSize,
+                height: widget.iconSize,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Icon(
+                      Icons.qr_code_rounded,
+                      size: widget.iconSize,
+                      color: widget.enabled
+                          ? widget.iconColor
+                          : widget.iconColor.withValues(alpha: 0.4),
                     ),
-                    child: SizedBox(
-                      width: widget.iconSize,
-                      height: widget.iconSize,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          // 1️⃣ QR icon
-                          Icon(
-                            Icons.qr_code_rounded,
-                            size: widget.iconSize,
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                          painter: ScanLinePainter(
+                            animation: widget.scanAnimation ?? _border,
                             color: widget.enabled
-                                ? widget.iconColor
-                                : widget.iconColor.withValues(alpha: 0.4),
+                                ? widget.lineColor
+                                : widget.lineColor.withValues(alpha: 0.35),
+                            cycles: widget.scanAnimation == null ? 1 : 6,
                           ),
-
-                          // 2️⃣ Scan line chạy lên/xuống
-                          if (widget.scanAnimation != null)
-                            Positioned.fill(
-                              child: IgnorePointer(
-                                child: RepaintBoundary(
-                                  child: CustomPaint(
-                                    painter: ScanLinePainter(
-                                      animation: widget.scanAnimation!,
-                                      color: widget.lineColor,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            )
-                          else
-                          Positioned.fill(
-                            child: IgnorePointer(
-                              child: AnimatedBuilder(
-                                animation: _ctrl,
-                                builder: (_, __) {
-                                  return FractionalTranslation(
-                                    translation: Offset(
-                                      0,
-                                      -1 + 2 * _ctrl.value,
-                                    ),
-                                    child: Align(
-                                      alignment: Alignment.topCenter,
-                                      child: Container(
-                                        width: widget.iconSize * 1.5,
-                                        height: 3,
-                                        decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(
-                                            4,
-                                          ),
-                                          gradient: LinearGradient(
-                                            colors: [
-                                              Colors.transparent,
-                                              widget.enabled
-                                                  ? widget.lineColor
-                                                        .withValues(alpha: 0.9)
-                                                  : widget.lineColor
-                                                        .withValues(alpha: 0.35),
-                                              Colors.transparent,
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );
@@ -320,77 +240,62 @@ class _QrScanGlassButtonState extends State<QrScanGlassButton>
 }
 
 class _AnimatedBorderPainter extends CustomPainter {
-  final double t; // 0..1
+  /// 0..1 (ping-pong). null: viền tĩnh.
+  final Animation<double>? animation;
   final double radius;
   final double borderWidth;
   final Color color;
   final bool enabled;
 
   _AnimatedBorderPainter({
-    required this.t,
+    required this.animation,
     required this.radius,
     required this.borderWidth,
     required this.color,
     required this.enabled,
-  });
+  }) : super(repaint: animation);
+
+  final Paint _basePaint = Paint()..style = PaintingStyle.stroke;
+  final Paint _glowPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round
+    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2);
 
   @override
   void paint(Canvas canvas, Size size) {
+    final t = animation?.value ?? 0;
+    final c = color.withValues(alpha: 1);
+
     final rrect = RRect.fromRectAndRadius(
       Offset.zero & size,
       Radius.circular(radius),
     );
 
     // 1) border nền
-    final basePaint = Paint()
-      ..style = PaintingStyle.stroke
+    _basePaint
       ..strokeWidth = borderWidth
-      ..color = color.withValues(alpha: enabled ? 0.35 : 0.18);
-    canvas.drawRRect(rrect, basePaint);
+      ..color = c.withValues(alpha: enabled ? 0.35 : 0.18);
+    canvas.drawRRect(rrect, _basePaint);
 
     if (!enabled) return;
 
     // 2) highlight chạy quanh viền (sweep gradient)
     final sweep = SweepGradient(
-      startAngle: 0,
-      endAngle: math.pi * 2,
       transform: GradientRotation(math.pi * 2 * t),
-      colors: [
-        Colors.transparent,
-        color.withValues(alpha: 1),
-        color.withValues(alpha: 1.0), // 🔥 ĐẬM NHẤT
-        color.withValues(alpha: 1),
-        Colors.transparent,
-      ],
-      stops: const [
-        0.0,
-        0.44,
-        0.50, // 🎯 line rất gọn
-        0.56,
-        1.0,
-      ],
+      colors: [Colors.transparent, c, c, c, Colors.transparent],
+      stops: const [0.0, 0.44, 0.50, 0.56, 1.0],
     );
 
-    // 👉 paint cho line chạy
-    final glowPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth =
-          borderWidth *
-          0.9 // ✅ MẢNH HƠN
-      ..shader = sweep.createShader(Offset.zero & size)
-      ..strokeCap = StrokeCap
-          .round // ✅ đầu line tròn → nhìn “xịn”
-      ..maskFilter = const MaskFilter.blur(
-        BlurStyle.normal,
-        2, // ✅ blur nhỏ → đậm nét
-      );
+    _glowPaint
+      ..strokeWidth = borderWidth * 0.9
+      ..shader = sweep.createShader(Offset.zero & size);
 
-    canvas.drawRRect(rrect.deflate(borderWidth / 2), glowPaint);
+    canvas.drawRRect(rrect.deflate(borderWidth / 2), _glowPaint);
   }
 
   @override
   bool shouldRepaint(covariant _AnimatedBorderPainter oldDelegate) {
-    return oldDelegate.t != t ||
+    return oldDelegate.animation != animation ||
         oldDelegate.radius != radius ||
         oldDelegate.borderWidth != borderWidth ||
         oldDelegate.color != color ||

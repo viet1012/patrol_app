@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:chuphinh/features/home/widgets/language_flag_button.dart';
 import 'package:chuphinh/features/home/widgets/patrol_header_title.dart';
 import 'package:chuphinh/features/patrol/after/after_overview_screen.dart';
+import 'package:chuphinh/shared/animations/ambient_loop.dart';
 import 'package:chuphinh/shared/animations/call_to_action_arrow.dart';
 import 'package:chuphinh/shared/animations/radar_icon.dart';
 import 'package:chuphinh/core/network/dio_client.dart';
@@ -51,7 +52,7 @@ class PatrolHomeScreen extends StatefulWidget {
 }
 
 class _PatrolHomeScreenState extends State<PatrolHomeScreen>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with AmbientLoopStateMixin {
   // ============================================================
   // STATE
   // ============================================================
@@ -91,15 +92,13 @@ class _PatrolHomeScreenState extends State<PatrolHomeScreen>
   // Chỉ dùng để chặn init trùng trong trường hợp widget bị gắn lại bất thường.
   bool _initializing = false;
 
-  /// Controller duy nhất cho radar 5 card + vạch quét nút QR (12s / vòng).
-  /// Không setState theo animation: chỉ CustomPaint nhận repaint.
-  late final AnimationController _radarController = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 12),
+  /// Nhịp duy nhất cho radar 5 card + vạch quét nút QR + vệt sáng tiêu đề
+  /// (12s / vòng), chạy ~30fps theo [AmbientClock]. Không setState theo
+  /// animation: chỉ CustomPaint nhận repaint. Route bị che, tắt animation
+  /// hoặc tab bị ẩn: tự dừng.
+  late final AmbientLoop _radarController = ambientLoop(
+    const Duration(seconds: 12),
   );
-
-  bool _appResumed = true;
-  bool _reduceMotion = false;
 
   // ============================================================
   // CONSTANT UI
@@ -127,7 +126,6 @@ class _PatrolHomeScreenState extends State<PatrolHomeScreen>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
 
     // Cho frame đầu tiên render trước, sau đó mới bắt đầu tải.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -135,35 +133,6 @@ class _PatrolHomeScreenState extends State<PatrolHomeScreen>
         _initializeScreen();
       }
     });
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _reduceMotion = MediaQuery.disableAnimationsOf(context);
-    _syncRadar();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    _appResumed = state == AppLifecycleState.resumed;
-    _syncRadar();
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _radarController.dispose();
-    super.dispose();
-  }
-
-  /// App bị ẩn hoặc tắt animation -> dừng. Route bị che: TickerMode tự dừng.
-  void _syncRadar() {
-    if (_appResumed && !_reduceMotion) {
-      if (!_radarController.isAnimating) _radarController.repeat();
-    } else {
-      _radarController.stop();
-    }
   }
 
   // ============================================================

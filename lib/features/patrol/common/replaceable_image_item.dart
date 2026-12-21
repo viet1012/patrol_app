@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:chuphinh/core/api/api_config.dart';
@@ -79,7 +80,21 @@ class _ReplaceableImageItemState extends State<ReplaceableImageItem> {
               tag: imageUrl,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(14),
-                child: Image.network(imageUrl, width: double.infinity, height: double.infinity, fit: BoxFit.cover, key: ValueKey(imageUrl)),
+                // Decode theo kích thước ô (không giữ ảnh gốc nhiều MP trong
+                // bộ nhớ GPU); viewer phóng to vẫn tải ảnh gốc.
+                child: LayoutBuilder(
+                  builder: (context, constraints) => Image.network(
+                    imageUrl,
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                    key: ValueKey(imageUrl),
+                    // Ô dọc + BoxFit.cover: lấy cạnh lớn để ảnh không bị phóng.
+                    cacheWidth: constraints.hasBoundedWidth && constraints.hasBoundedHeight
+                        ? (math.max(constraints.maxWidth, constraints.maxHeight) * MediaQuery.devicePixelRatioOf(context)).round()
+                        : null,
+                  ),
+                ),
               ),
             ),
           ),

@@ -14,6 +14,7 @@ import 'package:chuphinh/core/models/patrol_report_model.dart';
 import 'package:chuphinh/features/patrol/recheck/recheck_detail_page.dart';
 import 'package:chuphinh/features/patrol/redo/redo_detail_page.dart';
 import 'package:chuphinh/core/i18n/translator.dart';
+import 'package:chuphinh/shared/animations/ambient_loop.dart';
 import 'package:chuphinh/shared/widgets/glass_action_button.dart';
 import 'package:chuphinh/features/patrol/common/after_camera_box.dart';
 import 'package:chuphinh/features/patrol/common/replaceable_image_item.dart';
@@ -38,7 +39,7 @@ class AfterReportScreen extends StatefulWidget {
 }
 
 class _AfterReportScreenState extends State<AfterReportScreen>
-    with SingleTickerProviderStateMixin {
+    with AmbientLoopStateMixin {
   final GlobalKey<AfterCameraBoxState> _cameraKey =
       GlobalKey<AfterCameraBoxState>();
 
@@ -59,7 +60,13 @@ class _AfterReportScreenState extends State<AfterReportScreen>
   bool _submitting = false;
   bool _errorDialogScheduled = false;
   int _loadGeneration = 0;
-  late final AnimationController _sendGlowController;
+
+  /// Vệt sáng chạy trên nút SEND. Trước đây là `AnimationController.repeat()`
+  /// chạy suốt từ initState: cả màn (kèm camera) bị vẽ lại 60fps kể cả khi
+  /// nút chưa hiện. [AmbientLoop] chỉ chạy khi nút SEND đang hiển thị.
+  late final AmbientLoop _sendGlowController = ambientLoop(
+    const Duration(seconds: 2),
+  );
 
   String? _error;
 
@@ -282,11 +289,6 @@ class _AfterReportScreenState extends State<AfterReportScreen>
   void initState() {
     super.initState();
 
-    _sendGlowController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat();
-
     _msnvCtrl.text = widget.accountCode;
 
     fetchEmployeeName(widget.accountCode);
@@ -301,7 +303,6 @@ class _AfterReportScreenState extends State<AfterReportScreen>
   @override
   void dispose() {
     _loadGeneration++;
-    _sendGlowController.dispose();
 
     _commentAfStatusCtrl.dispose();
     _msnvCtrl.dispose();
@@ -654,12 +655,20 @@ class _AfterReportScreenState extends State<AfterReportScreen>
                     child: _sectionInlineEdit('Comment', _commentAfStatusCtrl),
                   ),
 
-                  if (_commentAfStatusCtrl.text.trim().isNotEmpty)
-                    GlassActionButton(
-                      icon: Icons.browser_updated,
-                      onTap: _onSaveUpdateAfStatus,
-                      backgroundColor: Colors.lightBlue,
-                    ),
+                  // Chỉ nút lưu rebuild khi gõ, không rebuild cả màn.
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _commentAfStatusCtrl,
+                    builder: (context, value, _) {
+                      if (value.text.trim().isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+                      return GlassActionButton(
+                        icon: Icons.browser_updated,
+                        onTap: _onSaveUpdateAfStatus,
+                        backgroundColor: Colors.lightBlue,
+                      );
+                    },
+                  ),
                 ],
               ),
 
@@ -899,6 +908,8 @@ class _AfterReportScreenState extends State<AfterReportScreen>
                     img,
                     width: 56,
                     height: 56,
+                    // Decode theo kích thước hiển thị (~3x), không giữ ảnh gốc.
+                    cacheWidth: 168,
                     fit: BoxFit.cover,
                   ),
                 ),
@@ -1270,11 +1281,7 @@ class _AfterReportScreenState extends State<AfterReportScreen>
               borderSide: BorderSide.none,
             ),
           ),
-          onChanged: (value) {
-            setState(
-              () {},
-            ); // Bắt buộc gọi setState để UI rebuild và nút lưu hiện/ẩn đúng
-          },
+          // Nút lưu tự hiện/ẩn qua ValueListenableBuilder trên controller.
         ),
       ],
     );

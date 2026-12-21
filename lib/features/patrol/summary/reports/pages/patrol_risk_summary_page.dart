@@ -651,6 +651,23 @@ class _RiskBars extends StatefulWidget {
 class _RiskBarsState extends State<_RiskBars> {
   int? _hovered;
 
+  @override
+  void initState() {
+    super.initState();
+    // GoogleFonts tải font sau lần vẽ đầu: đo lại cột nhãn khi font về.
+    PaintingBinding.instance.systemFonts.addListener(_onFontsChanged);
+  }
+
+  @override
+  void dispose() {
+    PaintingBinding.instance.systemFonts.removeListener(_onFontsChanged);
+    super.dispose();
+  }
+
+  void _onFontsChanged() {
+    if (mounted) setState(() {});
+  }
+
   String _groupKey(RiskSummary e) => '${e.plant}|${e.grp}';
 
   String _rowLabel(RiskSummary e) {
@@ -665,6 +682,51 @@ class _RiskBarsState extends State<_RiskBars> {
         if (l.of(e) > 0) '${l.name}: ${l.of(e)}',
     ];
     return '${_rowLabel(e)} — ${parts.join(', ')} (${e.total})';
+  }
+
+  /// Plant / Group / Area đậm; dấu " · " xám nhạt.
+  TextSpan _labelSpan(RiskSummary e) => TextSpan(
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: _S.textPrimary,
+        ),
+        children: [
+          if (widget.showPlant) ...[
+            TextSpan(text: e.plant),
+            const TextSpan(text: ' · ', style: _S.labelSeparator),
+          ],
+          TextSpan(text: e.grp),
+          const TextSpan(text: ' · ', style: _S.labelSeparator),
+          TextSpan(text: e.division),
+        ],
+      );
+
+  /// Cột nhãn rộng theo nhãn dài nhất (đo thực tế), tối thiểu
+  /// widget.labelWidth, tối đa 45% bề rộng biểu đồ — vượt mới cắt "…".
+  double _fitLabelWidth(
+    TextStyle baseStyle,
+    TextScaler scaler,
+    double maxWidth,
+  ) {
+    var widest = 0.0;
+    for (final e in widget.items) {
+      // Gộp DefaultTextStyle (Noto Sans của theme) như Text.rich thật,
+      // nếu không TextPainter đo bằng font mặc định -> hẹp hơn -> vẫn "…".
+      final tp = TextPainter(
+        text: TextSpan(style: baseStyle, children: [_labelSpan(e)]),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      if (tp.width > widest) widest = tp.width;
+      tp.dispose();
+    }
+    // +6 lề trái nhãn, +4 chống làm tròn subpixel gây "…".
+    final needed = widest.ceilToDouble() + 6 + 4;
+    final cap = maxWidth * 0.45;
+    if (needed <= widget.labelWidth) return widget.labelWidth;
+    return needed < cap ? needed : (cap > widget.labelWidth ? cap : widget.labelWidth);
   }
 
   @override
@@ -690,7 +752,12 @@ class _RiskBarsState extends State<_RiskBars> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final barArea = (constraints.maxWidth - widget.labelWidth - _S.labelGap)
+        final labelWidth = _fitLabelWidth(
+          DefaultTextStyle.of(context).style,
+          MediaQuery.textScalerOf(context),
+          constraints.maxWidth,
+        );
+        final barArea = (constraints.maxWidth - labelWidth - _S.labelGap)
             .clamp(_S.totalWidth + 1, double.infinity);
         final plotWidth = barArea - _S.totalWidth;
         final scale = plotWidth / axis.max;
@@ -703,7 +770,7 @@ class _RiskBarsState extends State<_RiskBars> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _AxisAndLegend(
-              labelWidth: widget.labelWidth,
+              labelWidth: labelWidth,
               barArea: barArea,
               ticks: ticks,
               tickValues: tickValues,
@@ -713,6 +780,7 @@ class _RiskBarsState extends State<_RiskBars> {
               _buildRow(
                 k,
                 items[k],
+                labelWidth: labelWidth,
                 barArea: barArea,
                 scale: scale,
                 ticks: ticks,
@@ -728,6 +796,7 @@ class _RiskBarsState extends State<_RiskBars> {
   Widget _buildRow(
     int k,
     RiskSummary e, {
+    required double labelWidth,
     required double barArea,
     required double scale,
     required List<double> ticks,
@@ -739,23 +808,7 @@ class _RiskBarsState extends State<_RiskBars> {
     final barLength = e.total * scale;
 
     final label = Text.rich(
-      TextSpan(
-        // Plant / Group / Area đậm; dấu " · " xám nhạt.
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: _S.textPrimary,
-        ),
-        children: [
-          if (widget.showPlant) ...[
-            TextSpan(text: e.plant),
-            const TextSpan(text: ' · ', style: _S.labelSeparator),
-          ],
-          TextSpan(text: e.grp),
-          const TextSpan(text: ' · ', style: _S.labelSeparator),
-          TextSpan(text: e.division),
-        ],
-      ),
+      _labelSpan(e),
       maxLines: 1,
       softWrap: false,
       overflow: TextOverflow.ellipsis,
@@ -795,7 +848,7 @@ class _RiskBarsState extends State<_RiskBars> {
             child: Row(
               children: [
                 SizedBox(
-                  width: widget.labelWidth,
+                  width: labelWidth,
                   child: Padding(
                     padding: const EdgeInsets.only(left: 6),
                     child: label,

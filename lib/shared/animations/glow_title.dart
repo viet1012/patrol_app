@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:chuphinh/shared/animations/ambient_loop.dart';
+
 class EmbossGlowTitle extends StatefulWidget {
   final String text;
   final double fontSize;
@@ -19,42 +21,29 @@ class EmbossGlowTitle extends StatefulWidget {
 }
 
 class _EmbossGlowTitleState extends State<EmbossGlowTitle>
-    with SingleTickerProviderStateMixin {
+    with AmbientLoopStateMixin {
   static const _staticGlow = 10.0;
+  static const _maxGlow = 28.0;
 
-  AnimationController? _controller;
-  Animation<double>? _glow;
-
-  @override
-  void initState() {
-    super.initState();
-    if (!widget.animate) return;
-
-    final controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 3),
-    )..repeat(reverse: true);
-    _controller = controller;
-
-    _glow = Tween<double>(begin: _staticGlow, end: 28).animate(
-      CurvedAnimation(parent: controller, curve: Curves.easeInOutSine),
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller?.dispose();
-    super.dispose();
-  }
+  /// Nhịp chung ~30fps (xem [AmbientClock]).
+  late final AmbientLoop _loop = ambientLoop(
+    const Duration(seconds: 3),
+    reverse: true,
+  );
 
   @override
   Widget build(BuildContext context) {
-    final glow = _glow;
-    if (glow == null) return _buildText(_staticGlow);
+    if (!widget.animate) return _buildText(_staticGlow);
 
-    return AnimatedBuilder(
-      animation: glow,
-      builder: (_, __) => _buildText(glow.value),
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _loop,
+        builder: (_, __) => _buildText(
+          _staticGlow +
+              (_maxGlow - _staticGlow) *
+                  Curves.easeInOutSine.transform(_loop.value),
+        ),
+      ),
     );
   }
 
