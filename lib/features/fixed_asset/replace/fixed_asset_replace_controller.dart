@@ -411,7 +411,7 @@ class FixedAssetReplaceController extends ChangeNotifier {
     return false;
   }
 
-  /// Bước QR mới: kiểm ở FE (đúng máy, không phải QR cũ, vị trí = *_Act) rồi
+  /// Bước QR mới: kiểm ở FE (đúng máy, vị trí = *_Act) rồi
   /// POST /audit (MANUAL, vị trí chọn = *_Act). Chỉ tính xong khi backend gỡ
   /// cờ. Không hỏi "Máy đã dời?". error null = xong; QR sai: camera quét
   /// tiếp; POST lỗi / chưa gỡ cờ: [FixedAssetReplaceScanError.apiFailed].
@@ -441,9 +441,8 @@ class FixedAssetReplaceController extends ChangeNotifier {
         FixedAssetReplaceScanError(FixedAssetReplaceStrings.invalidQr),
       );
     }
-    if (!task.isMachine(qr.machineCode) ||
-        task.isOldQr(qr) ||
-        !task.qrMatchesAct(qr)) {
+    // Chỉ cần QR = vị trí thực tế (kể cả khi trùng QR cũ: tem vốn đã đúng).
+    if (!task.isMachine(qr.machineCode) || !task.qrMatchesAct(qr)) {
       return FixedAssetReplaceScanOutcome(_mismatch(qr, task, task.actShort));
     }
 

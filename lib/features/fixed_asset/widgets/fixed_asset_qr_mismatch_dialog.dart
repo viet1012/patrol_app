@@ -125,7 +125,9 @@ class FixedAssetQrMismatchDialog extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 'Các mục tô đỏ trên QR khác vị trí đang chọn. Kết quả kiểm kê '
-                'vẫn được lưu và máy này sẽ được đánh dấu cần in lại QR.',
+                'vẫn được lưu và máy này sẽ được đánh dấu cần in lại QR. '
+                'Nếu máy đã kiểm ở khu khác, vị trí thực tế sẽ đổi sang vị '
+                'trí đang chọn.',
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: .8),
                   fontSize: 13,

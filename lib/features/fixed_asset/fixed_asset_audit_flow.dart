@@ -203,10 +203,12 @@ FixedAssetReprintRescan classifyFixedAssetReprintRescan(
   if (reprint == null || reprint.labelUnknown || !reprint.hasLabel) {
     return FixedAssetReprintRescan.save;
   }
-  if (fixedAssetQrIsOldLabel(qr, reprint)) {
-    return FixedAssetReprintRescan.oldLabel;
+  final isOldLabel = fixedAssetQrIsOldLabel(qr, reprint);
+  if (!reprint.hasAct) {
+    return isOldLabel
+        ? FixedAssetReprintRescan.oldLabel
+        : FixedAssetReprintRescan.moved;
   }
-  if (!reprint.hasAct) return FixedAssetReprintRescan.moved;
 
   String norm(String? v) => (v ?? '').trim().toUpperCase();
   bool same(String? a, String? b) =>
@@ -224,8 +226,10 @@ FixedAssetReprintRescan classifyFixedAssetReprintRescan(
       same(selectedPositionA, reprint.actPositionA) &&
       same(selectedPositionAA, reprint.actPositionAA);
 
-  return qrIsActual && selectedIsActual
-      ? FixedAssetReprintRescan.save
+  // Đúng vị trí thực tế xét trước "tem cũ" (cùng thứ tự với backend).
+  if (qrIsActual && selectedIsActual) return FixedAssetReprintRescan.save;
+  return isOldLabel
+      ? FixedAssetReprintRescan.oldLabel
       : FixedAssetReprintRescan.moved;
 }
 

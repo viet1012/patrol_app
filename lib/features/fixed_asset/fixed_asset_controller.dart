@@ -1453,7 +1453,15 @@ class FixedAssetController extends ChangeNotifier {
         result != null &&
         confirmLocationMismatch &&
         fixedAssetSaveIsReprintMove(result);
-    if (result != null && (result.saved || reprintCleared || reprintMoved)) {
+    // Máy đã kiểm, "Vẫn lưu" ở khu khác: backend đổi *_Act sang vị trí chọn.
+    final markedMoved =
+        result != null &&
+        (qrCheck?.mismatch ?? false) &&
+        fixedAssetSaveIsReprintMove(result) &&
+        !result.pendingQrReplace &&
+        !result.qrLabelNotReplaced;
+    if (result != null &&
+        (result.saved || reprintCleared || reprintMoved || markedMoved)) {
       // Zone progress reload (800 ms debounce).
       _scheduleZoneProgressRefresh();
     }
