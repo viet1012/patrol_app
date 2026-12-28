@@ -6,6 +6,8 @@ import 'package:chuphinh/features/fixed_asset/replace/fixed_asset_replace_contro
 import 'package:chuphinh/features/fixed_asset/replace/fixed_asset_replace_models.dart';
 import 'package:chuphinh/features/fixed_asset/replace/fixed_asset_replace_strings.dart';
 import 'package:chuphinh/features/fixed_asset/replace/fixed_asset_replace_zone_screen.dart';
+import 'package:chuphinh/features/fixed_asset/replace/widgets/fixed_asset_outside_master_bar.dart';
+import 'package:chuphinh/features/fixed_asset/replace/widgets/fixed_asset_outside_master_chip.dart';
 import 'package:chuphinh/features/fixed_asset/widgets/fixed_asset_pic_selector.dart';
 import 'package:chuphinh/features/fixed_asset/reprint/widgets/fixed_asset_reprint_card.dart'
     show FixedAssetReprintColors;
@@ -116,6 +118,15 @@ class _FixedAssetReplaceScreenState extends State<FixedAssetReplaceScreen> {
                   _controller.tasks.isNotEmpty) ...[
                 _buildPicSelector(),
                 _buildFacFilter(),
+                if (_controller.outsideMasterCount > 0)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+                    child: FixedAssetOutsideMasterBar(
+                      count: _controller.outsideMasterCount,
+                      active: _controller.onlyOutsideMaster,
+                      onTap: _controller.toggleOnlyOutsideMaster,
+                    ),
+                  ),
               ],
               Expanded(child: _buildContent()),
             ],
@@ -149,9 +160,20 @@ class _FixedAssetReplaceScreenState extends State<FixedAssetReplaceScreen> {
               ),
             ),
             if (!_controller.loading && _controller.error == null)
-              Text(
-                FixedAssetReplaceStrings.subtitle(_controller.visibleCount),
-                style: const TextStyle(color: Colors.white70, fontSize: 12),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _controller.outsideMasterCount > 0
+                    ? _controller.toggleOnlyOutsideMaster
+                    : null,
+                child: Text(
+                  FixedAssetReplaceStrings.subtitle(
+                    _controller.visibleCount,
+                    _controller.outsideMasterCount,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
               ),
           ],
         ),
@@ -386,6 +408,14 @@ class _FixedAssetReplaceScreenState extends State<FixedAssetReplaceScreen> {
                     ),
                   ),
                 ),
+                if (zone.outsideMasterCount > 0) ...[
+                  FixedAssetOutsideMasterChip(
+                    FixedAssetReplaceStrings.outsideMasterShort(
+                      zone.outsideMasterCount,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 Text(
                   FixedAssetReplaceStrings.waiting(zone.tasks.length),
                   style: const TextStyle(

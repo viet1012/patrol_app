@@ -47,6 +47,9 @@ class FixedAssetQrMismatch {
   /// null = API chưa trả.
   final String? auditId;
 
+  /// Máy có trong danh sách gốc (MASTER); true khi API cũ chưa trả.
+  final bool inMaster;
+
   const FixedAssetQrMismatch({
     required this.machineCode,
     required this.faName,
@@ -67,6 +70,7 @@ class FixedAssetQrMismatch {
     this.reprintAt,
     this.pic,
     this.auditId,
+    this.inMaster = true,
   });
 
   factory FixedAssetQrMismatch.fromJson(Map<String, dynamic> json) {
@@ -101,6 +105,7 @@ class FixedAssetQrMismatch {
       reprintAt: parseDateTime(json['reprintAt']),
       pic: opt('pic'),
       auditId: opt('auditId') ?? opt('id'),
+      inMaster: json['inMaster'] == null || parseBool(json['inMaster']),
     );
   }
 

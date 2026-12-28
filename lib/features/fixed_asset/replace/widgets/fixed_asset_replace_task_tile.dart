@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:chuphinh/features/fixed_asset/widgets/fixed_asset_pic_chip.dart';
 import 'package:chuphinh/features/fixed_asset/replace/fixed_asset_replace_models.dart';
 import 'package:chuphinh/features/fixed_asset/replace/fixed_asset_replace_strings.dart';
+import 'package:chuphinh/features/fixed_asset/replace/widgets/fixed_asset_outside_master_chip.dart';
 import 'package:chuphinh/features/fixed_asset/reprint/widgets/fixed_asset_reprint_card.dart'
     show FixedAssetReprintColors;
 
@@ -100,6 +101,12 @@ class FixedAssetReplaceTaskTile extends StatelessWidget {
                             fontSize: 12.5,
                           ),
                         ),
+                      if (task.outsideMaster) ...[
+                        const SizedBox(height: 5),
+                        const FixedAssetOutsideMasterChip(
+                          FixedAssetReplaceStrings.outsideMaster,
+                        ),
+                      ],
                       const SizedBox(height: 5),
                       FixedAssetPicChip(email: task.row.pic),
                       const SizedBox(height: 4),

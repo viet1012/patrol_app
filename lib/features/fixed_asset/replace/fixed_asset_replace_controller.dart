@@ -183,15 +183,36 @@ class FixedAssetReplaceController extends ChangeNotifier {
   bool _inFac(String? fac) => _fac == null || (fac ?? '') == _fac;
 
   /// Máy của xưởng đang lọc (kể cả chưa rõ vị trí).
-  int get visibleCount => _picTasks
-      .where((t) => _inFac(t.row.facAct) || t.row.facAct == null)
-      .length;
+  Iterable<FixedAssetReplaceTask> get _visibleTasks => _picTasks.where(
+    (t) => _inFac(t.row.facAct) || t.row.facAct == null,
+  );
+
+  int get visibleCount => _visibleTasks.length;
+
+  /// Trong [visibleCount]: máy không có trong danh sách gốc (MASTER).
+  int get outsideMasterCount =>
+      _visibleTasks.where((t) => t.outsideMaster).length;
+
+  /// Chỉ xem máy ngoài danh sách gốc. Không còn máy nào như vậy (đã xử lý
+  /// xong / đổi PIC, xưởng) thì coi như bỏ lọc, tránh danh sách trống.
+  bool _onlyOutsideMaster = false;
+  bool get onlyOutsideMaster => _onlyOutsideMaster && outsideMasterCount > 0;
+
+  void toggleOnlyOutsideMaster() {
+    _onlyOutsideMaster = !onlyOutsideMaster;
+    _notify();
+  }
+
+  /// Máy hiện trong danh sách khu / khu (PIC + [onlyOutsideMaster]).
+  Iterable<FixedAssetReplaceTask> get _listTasks => onlyOutsideMaster
+      ? _picTasks.where((t) => t.outsideMaster)
+      : _picTasks;
 
   /// Floor → A → AA của xưởng đang lọc (chỉ dòng có đủ vị trí thực tế).
   List<FixedAssetReplaceFloor> get floors {
     final byZone = <String, List<FixedAssetReplaceTask>>{};
     final locationOf = <String, FixedAssetAuditLocation>{};
-    for (final task in _picTasks) {
+    for (final task in _listTasks) {
       final location = fixedAssetReplaceLocationOf(task.row);
       if (location == null || !_inFac(location.fac)) continue;
       final key = fixedAssetReplaceZoneKey(location);
@@ -230,7 +251,7 @@ class FixedAssetReplaceController extends ChangeNotifier {
   /// lọc: gồm cả dòng không có Fac. null = không có máy nào.
   FixedAssetReplaceZone? get unknownZone {
     final tasks = [
-      for (final t in _picTasks)
+      for (final t in _listTasks)
         if (fixedAssetReplaceLocationOf(t.row) == null &&
             (_inFac(t.row.facAct) || (t.row.facAct ?? '').isEmpty))
           t,
@@ -245,7 +266,7 @@ class FixedAssetReplaceController extends ChangeNotifier {
       return unknownZone ?? FixedAssetReplaceZone(null, const []);
     }
     final tasks = [
-      for (final t in _picTasks)
+      for (final t in _listTasks)
         if (fixedAssetReplaceZoneKey(fixedAssetReplaceLocationOf(t.row)) ==
             key)
           t,

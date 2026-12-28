@@ -3,13 +3,28 @@
 abstract final class FixedAssetReplaceStrings {
   static const menuTitle = 'Thay QR';
   static const title = 'Thay QR';
-  static String subtitle(int count) => '$count máy còn chờ thay QR';
+  static String subtitle(int count, [int outside = 0]) =>
+      '$count máy còn chờ thay QR'
+      '${outside > 0 ? ' · $outside ngoài danh sách gốc' : ''}';
   static const refresh = 'Làm mới';
 
   static const fac = 'Xưởng';
   static const allFacs = 'Tất cả xưởng';
   static const unknownLocation = 'Chưa rõ vị trí';
   static String waiting(int count) => '$count máy chờ';
+
+  // Máy không có trong danh sách gốc (MASTER).
+  static const outsideMaster = 'Ngoài danh sách gốc';
+  static String outsideMasterShort(int count) => '$count ngoài DS';
+  static String outsideMasterCount(int count) =>
+      '$count máy ngoài danh sách gốc';
+  static String outsideMasterActive(int count) =>
+      'Đang chỉ xem $count máy ngoài danh sách gốc';
+  static const outsideMasterView = 'Xem';
+  static const outsideMasterClear = 'Bỏ lọc';
+  static const outsideMasterHint =
+      'Mã này không có trong danh sách tài sản. Kiểm tra lại mã trên máy '
+      'hoặc báo bên quản lý tài sản.';
 
   static const kindMissing = 'Mất QR';
   static const kindWrongShort = 'Sai QR';

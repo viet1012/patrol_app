@@ -23,6 +23,9 @@ class FixedAssetReplaceTask {
   String get machineCode => row.machineCode;
   String get faName => row.faName;
 
+  /// Không có trong danh sách gốc (MASTER): không tính ở "Tổng hợp kiểm kê".
+  bool get outsideMaster => !row.inMaster;
+
   /// Khóa so sánh (trim, không phân biệt hoa thường).
   String get code => fixedAssetReplaceCode(machineCode);
 
@@ -101,6 +104,8 @@ class FixedAssetReplaceZone {
   const FixedAssetReplaceZone(this.location, this.tasks);
 
   bool get isKnown => location != null;
+
+  int get outsideMasterCount => tasks.where((t) => t.outsideMaster).length;
 
   /// Khóa ổn định giữa các lần tải lại (tra lại khu sau khi quét xong).
   String get key => fixedAssetReplaceZoneKey(location);

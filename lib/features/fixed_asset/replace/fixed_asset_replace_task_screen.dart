@@ -9,6 +9,7 @@ import 'package:chuphinh/features/fixed_asset/replace/fixed_asset_replace_contro
 import 'package:chuphinh/features/fixed_asset/replace/fixed_asset_replace_models.dart';
 import 'package:chuphinh/features/fixed_asset/replace/fixed_asset_replace_scan_screen.dart';
 import 'package:chuphinh/features/fixed_asset/replace/fixed_asset_replace_strings.dart';
+import 'package:chuphinh/features/fixed_asset/replace/widgets/fixed_asset_outside_master_chip.dart';
 import 'package:chuphinh/features/fixed_asset/reprint/widgets/fixed_asset_reprint_card.dart'
     show FixedAssetReprintColors;
 
@@ -400,6 +401,20 @@ class _FixedAssetReplaceTaskScreenState
               style: TextStyle(
                 color: Colors.white.withValues(alpha: .7),
                 fontSize: 14,
+              ),
+            ),
+          ],
+          if (task.outsideMaster) ...[
+            const SizedBox(height: 8),
+            const FixedAssetOutsideMasterChip(
+              FixedAssetReplaceStrings.outsideMaster,
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              FixedAssetReplaceStrings.outsideMasterHint,
+              style: TextStyle(
+                color: FixedAssetReprintColors.textMuted,
+                fontSize: 13,
               ),
             ),
           ],
