@@ -10,6 +10,10 @@ import 'package:chuphinh/features/fixed_asset/fixed_asset_pic_filter.dart';
 import 'package:chuphinh/features/fixed_asset/fixed_asset_qr_parser.dart';
 import 'package:chuphinh/features/fixed_asset/reprint/fixed_asset_reprint_strings.dart';
 
+/// Tạm thời false: không hiện máy "Mất QR" ở màn In lại QR (chỉ case sai QR).
+/// Đổi thành true để hiện lại.
+const bool kReprintShowMissingQr = false;
+
 enum FixedAssetReprintQrState {
   /// Đang tra Fac + Floor từ MAP.
   resolving,
@@ -161,8 +165,12 @@ class FixedAssetReprintController extends ChangeNotifier {
     }
 
     try {
-      final rows = await api.fetchQrMismatch();
+      final all = await api.fetchQrMismatch();
       if (_disposed || req != _req) return;
+      // Tạm ẩn máy "Mất QR": màn này chỉ in lại cho máy sai QR (sai vị trí).
+      final rows = kReprintShowMissingQr
+          ? all
+          : all.where((r) => !(r.isNoQr || !r.hasQrLabel)).toList();
       _items = rows.map(_initialItem).toList(growable: false);
       // Tính lại danh sách PIC + số máy chờ (notify ở dưới).
       picFilter.setFromRows(rows);
