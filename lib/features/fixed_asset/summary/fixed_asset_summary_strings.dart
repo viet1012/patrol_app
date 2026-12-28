@@ -82,6 +82,21 @@ abstract final class FixedAssetSummaryStrings {
 
   static const noData = 'Chưa có dữ liệu kỳ này';
 
+  // Máy cần xử lý (chưa kiểm / chờ thay QR, gom theo PIC)
+  static const pendingTitle = 'Máy cần xử lý theo PIC';
+  static const exportExcel = 'Xuất Excel';
+  static const exportDone = 'Đã tải file Excel';
+  static const exportFailed = 'Xuất Excel không thành công';
+  static String pendingFileName(String period) =>
+      'kiem_ke_can_xu_ly_$period.xlsx';
+  static const searchPending = 'Tìm máy / PIC / vị trí…';
+  static const expandAll = 'Mở tất cả';
+  static const collapseAll = 'Thu gọn tất cả';
+  static const openReplace = 'Đi thay QR';
+  static const colLocation = 'Vị trí';
+  static const colActual = 'Vị trí thực tế';
+  static const colOnQr = 'Vị trí trên QR';
+
   // Chi tiết PIC (C)
   static const statAudited = 'Đã kiểm';
   static const statPendingQr = 'Chờ thay QR';

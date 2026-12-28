@@ -6,6 +6,7 @@ import 'package:chuphinh/core/models/fixed_asset_summary.dart';
 import 'package:chuphinh/features/fixed_asset/fixed_asset_audit_flow.dart'
     show fixedAssetErrorText;
 import 'package:chuphinh/features/fixed_asset/summary/fixed_asset_summary_nav.dart';
+import 'package:chuphinh/features/fixed_asset/summary/fixed_asset_summary_pending_screen.dart';
 import 'package:chuphinh/features/fixed_asset/summary/fixed_asset_summary_pic_screen.dart';
 import 'package:chuphinh/features/fixed_asset/summary/fixed_asset_summary_strings.dart';
 import 'package:chuphinh/features/fixed_asset/summary/widgets/fixed_asset_summary_widgets.dart';
@@ -127,8 +128,19 @@ class _FixedAssetSummaryScreenState extends State<FixedAssetSummaryScreen> {
     });
   }
 
-  void _openReplace() {
-    widget.nav.openReplace(context).then((_) {
+  /// Danh sách máy chưa kiểm / chờ thay QR gom theo PIC (+ xuất Excel).
+  void _openPending(FixedAssetPendingKind kind) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FixedAssetSummaryPendingScreen(
+          nav: widget.nav,
+          period: _period,
+          initialKind: kind,
+          api: widget.api,
+        ),
+      ),
+    ).then((_) {
       if (mounted) _load(silent: true);
     });
   }
@@ -353,13 +365,13 @@ class _FixedAssetSummaryScreenState extends State<FixedAssetSummaryScreen> {
   }
 
   /// Hàng gọn mobile: icon QR + "n máy chờ thay QR" + chevron; bấm mở danh
-  /// sách Thay QR.
+  /// sách máy chờ thay QR theo PIC.
   Widget _pendingQrRow(FixedAssetSummaryOverview o) {
     final color = o.pendingQr > 0
         ? FixedAssetSummaryColors.orange
         : FixedAssetSummaryColors.green;
     return FixedAssetSummaryCard(
-      onTap: _openReplace,
+      onTap: () => _openPending(FixedAssetPendingKind.pendingQr),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Row(
         children: [
@@ -412,7 +424,7 @@ class _FixedAssetSummaryScreenState extends State<FixedAssetSummaryScreen> {
         color: o.pendingQr > 0
             ? FixedAssetSummaryColors.orange
             : FixedAssetSummaryColors.green,
-        onTap: _openReplace,
+        onTap: () => _openPending(FixedAssetPendingKind.pendingQr),
       ),
     ];
     Widget row(List<Widget> items) => IntrinsicHeight(
@@ -544,7 +556,7 @@ class _FixedAssetSummaryScreenState extends State<FixedAssetSummaryScreen> {
   }
 
   /// Ô "Còn lại cả quý": máy chưa kiểm, ≈ máy/ngày đến cuối quý (ngoài quý
-  /// bỏ dòng này). [wrap]: xem [_tile].
+  /// bỏ dòng này). Bấm mở danh sách máy theo PIC. [wrap]: xem [_tile].
   Widget _remainingTile(
     FixedAssetSummaryOverview o, {
     required bool inQuarter,
@@ -564,6 +576,7 @@ class _FixedAssetSummaryScreenState extends State<FixedAssetSummaryScreen> {
               days,
             )
           : null,
+      onTap: () => _openPending(FixedAssetPendingKind.unaudited),
       wrap: wrap,
     );
   }

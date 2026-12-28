@@ -542,6 +542,70 @@ class FixedAssetPicMachine {
       );
 }
 
+/// Một máy cần xử lý trong kỳ (GET /summary/pending-machines, mọi PIC, mỗi
+/// máy một dòng): [audited] = false là chưa kiểm, true là chờ thay QR.
+class FixedAssetPendingMachine {
+  /// Email PIC; rỗng = chưa có PIC.
+  final String pic;
+  final String picName;
+  final String machineCode;
+  final String machineName;
+
+  /// Vị trí hiệu lực "Fac/Floor/A/AA" (+ các vị trí MASTER khác nếu có).
+  final String locationLabel;
+  final bool audited;
+  final String auditUserName;
+  final DateTime? auditedAt;
+
+  /// Vị trí in trên tem QR hiện tại.
+  final String qrLocation;
+
+  const FixedAssetPendingMachine({
+    required this.pic,
+    required this.picName,
+    required this.machineCode,
+    required this.machineName,
+    required this.locationLabel,
+    required this.audited,
+    required this.auditUserName,
+    required this.auditedAt,
+    required this.qrLocation,
+  });
+
+  /// [query] chữ thường: khớp mã / tên máy, PIC, vị trí; rỗng = luôn khớp.
+  bool matches(String query) =>
+      query.isEmpty ||
+      [
+        machineCode,
+        machineName,
+        picName,
+        pic,
+        locationLabel,
+        qrLocation,
+      ].any((v) => v.toLowerCase().contains(query));
+
+  factory FixedAssetPendingMachine.fromJson(Map<String, dynamic> json) {
+    final pic = _str(json['pic']);
+    final name = _str(json['picName']);
+    final location = [
+      for (final key in const ['fac', 'floor', 'a', 'aa'])
+        if (_str(json[key]).isNotEmpty) _str(json[key]),
+    ].join('/');
+    final others = _str(json['otherLocations']);
+    return FixedAssetPendingMachine(
+      pic: pic,
+      picName: name.isNotEmpty ? name : FixedAssetPic.nameOf(pic),
+      machineCode: _str(json['machineCode']),
+      machineName: _str(json['machineName']),
+      locationLabel: others.isEmpty ? location : '$location; $others',
+      audited: _flag(json['audited']),
+      auditUserName: _str(json['auditUserName']),
+      auditedAt: parseDate(json['auditedAt']),
+      qrLocation: _str(json['qrLocation']),
+    );
+  }
+}
+
 /// GET /summary/pic-detail.
 class FixedAssetSummaryPicDetail {
   final FixedAssetSummaryPic pic;

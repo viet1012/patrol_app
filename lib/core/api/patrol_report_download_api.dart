@@ -7,6 +7,24 @@ import 'package:flutter/foundation.dart';
 
 import 'package:chuphinh/core/models/patrol_export_query.dart';
 
+/// Lưu [bytes] (.xlsx) thành file tải về của trình duyệt.
+void downloadExcelBytes(Uint8List bytes, String fileName) {
+  final blob = html.Blob([
+    bytes,
+  ], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+  final url = html.Url.createObjectUrlFromBlob(blob);
+  final anchor = html.AnchorElement(href: url)
+    ..download = fileName
+    ..style.display = 'none';
+
+  html.document.body!.append(anchor);
+  anchor.click();
+  anchor.remove();
+
+  html.Url.revokeObjectUrl(url);
+}
+
 class PatrolReportDownloadService {
   final Dio dio;
   final String baseUrl;
@@ -42,25 +60,7 @@ class PatrolReportDownloadService {
     }
 
     final finalName = fileName ?? 'patrol_reports.xlsx';
-    _downloadBytesWeb(bytes, finalName);
-  }
-
-  // ================= WEB SAVE =================
-  void _downloadBytesWeb(Uint8List bytes, String fileName) {
-    final blob = html.Blob([
-      bytes,
-    ], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-
-    final url = html.Url.createObjectUrlFromBlob(blob);
-    final anchor = html.AnchorElement(href: url)
-      ..download = fileName
-      ..style.display = 'none';
-
-    html.document.body!.append(anchor);
-    anchor.click();
-    anchor.remove();
-
-    html.Url.revokeObjectUrl(url);
+    downloadExcelBytes(bytes, finalName);
   }
 
   // ===== XHR helper =====

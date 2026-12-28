@@ -46,6 +46,14 @@ class FixedAssetBackend {
     positionAA: positionAA,
   );
 
+  /// Máy chưa kiểm + chờ thay QR của mọi PIC.
+  Future<List<FixedAssetPendingMachine>> fetchSummaryPendingMachines({
+    String? period,
+  }) => FixedAssetApi.fetchSummaryPendingMachines(period: period);
+
+  Future<Uint8List> exportSummaryPendingMachines({String? period}) =>
+      FixedAssetApi.exportSummaryPendingMachines(period: period);
+
   /// PIC (người phụ trách) + số máy / số khu.
   Future<List<FixedAssetPic>> fetchPics() => FixedAssetApi.fetchPics();
 

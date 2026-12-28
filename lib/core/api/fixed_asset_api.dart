@@ -235,6 +235,50 @@ class FixedAssetApi {
     }
   }
 
+  /// Máy chưa kiểm + chờ thay QR của mọi PIC trong kỳ.
+  static Future<List<FixedAssetPendingMachine>> fetchSummaryPendingMachines({
+    String? period,
+  }) async {
+    try {
+      final Response res = await DioClient.get(
+        '$_base/summary/pending-machines',
+        queryParameters: _periodParam(period),
+      );
+      return _extractList(res.data)
+          .whereType<Map>()
+          .map(
+            (e) =>
+                FixedAssetPendingMachine.fromJson(Map<String, dynamic>.from(e)),
+          )
+          .where((e) => e.machineCode.isNotEmpty)
+          .toList();
+    } on DioException catch (e) {
+      throw Exception(DioErrorHandler.handle(e));
+    }
+  }
+
+  /// File .xlsx của [fetchSummaryPendingMachines] (tổng hợp PIC + 2 danh
+  /// sách).
+  static Future<Uint8List> exportSummaryPendingMachines({
+    String? period,
+  }) async {
+    try {
+      final res = await DioClient.dio.get<List<int>>(
+        '$_base/summary/pending-machines/export-excel',
+        queryParameters: _periodParam(period),
+        options: Options(responseType: ResponseType.bytes),
+      );
+      // Dio không ném lỗi với 4xx: không lưu body lỗi thành file Excel.
+      final data = res.data;
+      if (res.statusCode != 200 || data == null) {
+        throw Exception('Server error ${res.statusCode}');
+      }
+      return Uint8List.fromList(data);
+    } on DioException catch (e) {
+      throw Exception(DioErrorHandler.handle(e));
+    }
+  }
+
   /// Khóa khu vực AUTO của [userId] (bản ghi AUTO mới nhất trong kỳ).
   /// userId rỗng: backend trả lỗi.
   static Future<FixedAssetZoneLock> fetchZoneLock({
