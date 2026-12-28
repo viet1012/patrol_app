@@ -159,6 +159,7 @@ class FestivalOrnament extends StatefulWidget {
     Festival.tet ||
     Festival.midAutumn ||
     Festival.christmas ||
+    Festival.hungKings ||
     Festival.reunification ||
     Festival.nationalDay => true,
     _ => false,
@@ -248,6 +249,7 @@ class _OrnamentPainter extends CustomPainter {
           const Color(0xFFFFF3DF),
           1,
         );
+      case Festival.hungKings:
       case Festival.reunification:
       case Festival.nationalDay:
         canvas.drawLine(Offset.zero, const Offset(0, 16), string);

@@ -1,52 +1,26 @@
 import 'package:flutter/material.dart';
 
+import 'package:chuphinh/shared/festival/vn_lunar_calendar.dart';
+
 /// Các mùa lễ hội Việt Nam được trang trí trên UI.
+///
+/// Thứ tự = độ ưu tiên khi hai lễ trùng ngày (Tết trước).
+/// Khoảng ngày của từng lễ: xem [FestivalTheme.festivalOn].
 enum Festival {
   none,
-  newYear, // Tết Dương lịch
   tet, // Tết Nguyên Đán
-  womenDayMar, // 8/3
+  midAutumn, // Trung Thu
+  hungKings, // Giỗ Tổ Hùng Vương
   reunification, // 30/4 – 1/5
   nationalDay, // 2/9
-  midAutumn, // Trung Thu
+  womenDayMar, // 8/3
   womenDayOct, // 20/10
+  newYear, // Tết Dương lịch
   christmas, // Giáng Sinh
 }
 
 /// Hoạ tiết chuyển động tương ứng từng lễ.
 enum FestivalMotif { none, blossom, lantern, snow, sparkle, star, petal }
-
-/// Bảng ngày âm lịch đã quy đổi (Tết = mùng 1 tháng Giêng, Trung Thu = rằm
-/// tháng Tám). Hết bảng thì bỏ qua 2 lễ này, các lễ dương lịch vẫn chạy.
-abstract final class _LunarTable {
-  static final Map<int, DateTime> tet = {
-    2025: DateTime(2025, 1, 29),
-    2026: DateTime(2026, 2, 17),
-    2027: DateTime(2027, 2, 6),
-    2028: DateTime(2028, 1, 26),
-    2029: DateTime(2029, 2, 13),
-    2030: DateTime(2030, 2, 3),
-    2031: DateTime(2031, 1, 23),
-    2032: DateTime(2032, 2, 11),
-    2033: DateTime(2033, 1, 31),
-    2034: DateTime(2034, 2, 19),
-    2035: DateTime(2035, 2, 8),
-  };
-
-  static final Map<int, DateTime> midAutumn = {
-    2025: DateTime(2025, 10, 6),
-    2026: DateTime(2026, 9, 25),
-    2027: DateTime(2027, 9, 15),
-    2028: DateTime(2028, 10, 3),
-    2029: DateTime(2029, 9, 22),
-    2030: DateTime(2030, 9, 12),
-    2031: DateTime(2031, 10, 1),
-    2032: DateTime(2032, 9, 19),
-    2033: DateTime(2033, 9, 8),
-    2034: DateTime(2034, 9, 27),
-    2035: DateTime(2035, 9, 16),
-  };
-}
 
 /// Toàn bộ thông số hiển thị của một mùa lễ.
 @immutable
@@ -78,12 +52,30 @@ class FestivalTheme {
 
   bool get isActive => festival != Festival.none;
 
-  /// Tính 1 lần cho cả phiên. Web cho phép ép lễ bằng `?festival=tet`
-  /// (xem [_aliases]) hoặc tắt bằng `?festival=off`.
-  static final FestivalTheme current = FestivalTheme.resolve(
-    DateTime.now(),
-    override: _overrideFromUrl(),
-  );
+  /// Đọc 1 lần khi mở app: URL có thể đổi khi chuyển trang.
+  static final String? _override = _overrideFromUrl();
+
+  static DateTime? _cachedDay;
+  static FestivalTheme? _cached;
+
+  /// Theme hôm nay, tự tính lại khi sang ngày mới. Web cho phép ép lễ bằng
+  /// `?festival=tet` (xem [_aliases]) hoặc tắt bằng `?festival=off`.
+  static FestivalTheme get current {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final cached = _cached;
+    if (cached != null && today == _cachedDay) return cached;
+
+    _cachedDay = today;
+    final next = FestivalTheme.resolve(today, override: _override);
+    // Cùng một lễ thì giữ instance cũ để UI không phải dựng lại.
+    if (cached != null &&
+        cached.festival == next.festival &&
+        cached.year == next.year) {
+      return cached;
+    }
+    return _cached = next;
+  }
 
   factory FestivalTheme.resolve(DateTime now, {String? override}) {
     final today = DateTime(now.year, now.month, now.day);
@@ -95,7 +87,7 @@ class FestivalTheme {
       }
     }
 
-    final festival = _detect(today);
+    final festival = festivalOn(today);
     return FestivalTheme.of(festival, _yearFor(festival, today));
   }
 
@@ -159,6 +151,7 @@ class FestivalTheme {
           accentDeep: const Color(0xFFFF9EC4),
           motif: FestivalMotif.sparkle,
         );
+      case Festival.hungKings:
       case Festival.reunification:
       case Festival.nationalDay:
         return FestivalTheme._(
@@ -224,6 +217,8 @@ class FestivalTheme {
         return ja ? '中秋節おめでとうございます' : 'Trung Thu An Vui · Rằm Tháng Tám';
       case Festival.christmas:
         return ja ? 'メリークリスマス' : 'Giáng Sinh An Lành · Merry Christmas';
+      case Festival.hungKings:
+        return ja ? 'フン王の命日 · 旧暦3月10日' : 'Giỗ Tổ Hùng Vương · Mùng 10 Tháng Ba';
       case Festival.reunification:
         return ja ? '南部解放記念日 · メーデー' : 'Mừng Đại Lễ 30/4 – 1/5';
       case Festival.nationalDay:
@@ -277,33 +272,38 @@ class FestivalTheme {
   // CALENDAR
   // ============================================================
 
-  static bool _within(DateTime d, DateTime center, int before, int after) =>
-      !d.isBefore(center.subtract(Duration(days: before))) &&
-      !d.isAfter(center.add(Duration(days: after)));
-
-  static bool _between(DateTime d, int m1, int d1, int m2, int d2) {
-    final v = d.month * 100 + d.day;
-    final a = m1 * 100 + d1;
-    final b = m2 * 100 + d2;
-    return a <= b ? (v >= a && v <= b) : (v >= a || v <= b);
+  /// Lễ của ngày [date] theo lịch (không áp override trên URL).
+  static Festival festivalOn(DateTime date) {
+    final lunar = VnLunarCalendar.fromSolar(date);
+    for (final f in Festival.values) {
+      if (_match(f, date, lunar)) return f;
+    }
+    return Festival.none;
   }
 
-  /// Ưu tiên lễ âm lịch (Tết, Trung Thu) khi trùng khoảng với lễ dương lịch.
-  static Festival _detect(DateTime d) {
-    final tet = _LunarTable.tet[d.year];
-    // Không khí Tết: ~2 tuần trước (sắm Tết, ông Công ông Táo) tới mùng 10.
-    if (tet != null && _within(d, tet, 14, 9)) return Festival.tet;
+  /// Khoảng hiển thị từng lễ, tính cả 2 đầu. AL = âm lịch.
+  static bool _match(Festival f, DateTime d, LunarDate l) => switch (f) {
+    Festival.none => false,
+    // 23 tháng Chạp (ông Công ông Táo) -> mùng 10 tháng Giêng AL.
+    Festival.tet =>
+      !l.leap &&
+          ((l.month == 12 && l.day >= 23) || (l.month == 1 && l.day <= 10)),
+    Festival.midAutumn => !l.leap && l.month == 8 && l.day >= 10 && l.day <= 15,
+    Festival.hungKings => !l.leap && l.month == 3 && l.day >= 9 && l.day <= 10,
+    Festival.reunification => _inSolar(d, (4, 28), (5, 1)),
+    Festival.nationalDay => _inSolar(d, (8, 31), (9, 2)),
+    Festival.womenDayMar => _inSolar(d, (3, 7), (3, 8)),
+    Festival.womenDayOct => _inSolar(d, (10, 19), (10, 20)),
+    Festival.newYear => _inSolar(d, (12, 28), (1, 3)),
+    Festival.christmas => _inSolar(d, (12, 1), (12, 27)),
+  };
 
-    final moon = _LunarTable.midAutumn[d.year];
-    if (moon != null && _within(d, moon, 10, 2)) return Festival.midAutumn;
-
-    if (_between(d, 12, 29, 1, 3)) return Festival.newYear;
-    if (_between(d, 12, 1, 12, 28)) return Festival.christmas;
-    if (_between(d, 3, 6, 3, 9)) return Festival.womenDayMar;
-    if (_between(d, 4, 26, 5, 2)) return Festival.reunification;
-    if (_between(d, 8, 30, 9, 3)) return Festival.nationalDay;
-    if (_between(d, 10, 18, 10, 21)) return Festival.womenDayOct;
-    return Festival.none;
+  /// [from], [to] là (tháng, ngày); cho phép vắt qua năm mới (28/12 -> 3/1).
+  static bool _inSolar(DateTime d, (int, int) from, (int, int) to) {
+    final v = d.month * 100 + d.day;
+    final a = from.$1 * 100 + from.$2;
+    final b = to.$1 * 100 + to.$2;
+    return a <= b ? v >= a && v <= b : v >= a || v <= b;
   }
 
   static int _yearFor(Festival f, DateTime d) {
@@ -322,6 +322,8 @@ class FestivalTheme {
     'midautumn': Festival.midAutumn,
     'noel': Festival.christmas,
     'christmas': Festival.christmas,
+    'gioto': Festival.hungKings,
+    'hungkings': Festival.hungKings,
     '304': Festival.reunification,
     '29': Festival.nationalDay,
     '83': Festival.womenDayMar,

@@ -372,7 +372,7 @@ class _PatrolHomeScreenState extends State<PatrolHomeScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (FestivalTheme.current.isActive) ...[
-            const Center(child: FestivalGreeting()),
+            Center(child: FestivalGreeting(theme: FestivalTheme.current)),
             const SizedBox(height: 8),
           ],
           _WelcomeHeader(
@@ -1140,16 +1140,16 @@ class _PatrolAppBar extends StatelessWidget {
       elevation: 0,
       automaticallyImplyLeading: false,
       leading: ornament
-          ? const Align(
+          ? Align(
               alignment: Alignment.topCenter,
-              child: FestivalOrnament(),
+              child: FestivalOrnament(theme: festival),
             )
           : null,
       actions: [
         if (ornament) ...[
-          const Align(
+          Align(
             alignment: Alignment.topCenter,
-            child: FestivalOrnament(mirrored: true),
+            child: FestivalOrnament(theme: festival, mirrored: true),
           ),
           const SizedBox(width: 8),
         ],

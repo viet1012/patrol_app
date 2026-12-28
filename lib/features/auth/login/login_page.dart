@@ -533,7 +533,7 @@ class _LoginPageState extends State<LoginPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (FestivalTheme.current.isActive) ...[
-                          const FestivalGreeting(),
+                          FestivalGreeting(theme: FestivalTheme.current),
                           const SizedBox(height: 14),
                         ],
                         LoginCard(

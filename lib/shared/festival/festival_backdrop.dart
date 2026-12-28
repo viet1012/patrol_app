@@ -55,7 +55,8 @@ class _FestivalBackdropState extends State<FestivalBackdrop>
   @override
   void didUpdateWidget(covariant FestivalBackdrop oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.theme != widget.theme) _applyTheme();
+    // So với theme đang vẽ: sang ngày mới thì FestivalTheme.current đổi.
+    if (_theme != (widget.theme ?? FestivalTheme.current)) _applyTheme();
   }
 
   void _applyTheme() {
@@ -621,6 +622,7 @@ class _DecorPainter extends CustomPainter {
         _paintBurst(canvas, Offset(w * .14, h * .2), 44, theme.accent);
         _paintBurst(canvas, Offset(w * .86, h * .34), 32, theme.accentDeep);
         _paintBurst(canvas, Offset(w * .7, h * .1), 22, Colors.white);
+      case Festival.hungKings:
       case Festival.reunification:
       case Festival.nationalDay:
         _glow(
