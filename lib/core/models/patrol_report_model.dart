@@ -51,6 +51,16 @@ class PatrolReportModel {
   final String? atStatus;
   final String? atAssign;
 
+  /// PIC chịu trách nhiệm: người được giao lại (at_assign) trước, chưa giao
+  /// thì PIC gốc; cùng quy tắc với bảng PIC của BE. null = chưa có ai.
+  String? get responsiblePic {
+    for (final v in [atAssign, pic]) {
+      final t = v?.trim() ?? '';
+      if (t.isNotEmpty) return t;
+    }
+    return null;
+  }
+
   // HSE_CHECK fields
   final String? hseJudge;
   final List<String> hseImageNames;

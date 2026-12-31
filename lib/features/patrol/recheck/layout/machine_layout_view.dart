@@ -11,10 +11,14 @@ class LayoutMarker {
   final int count;
   final Color color;
 
+  /// PIC hiện dưới mã máy ("Mr A" / "Mr A +1"); null = không hiện.
+  final String? pic;
+
   const LayoutMarker({
     required this.machine,
     required this.count,
     required this.color,
+    this.pic,
   });
 }
 
@@ -408,13 +412,67 @@ class _LayoutPainter extends CustomPainter {
     }
 
     // Nhãn + badge vẽ sau cùng để không bị máy khác đè.
+    _paintLabels(canvas, px);
     for (final mk in markers) {
-      _paintBadge(canvas, mk, px, scale);
+      _paintBadge(canvas, mk, px);
     }
     canvas.restore();
   }
 
-  void _paintBadge(Canvas canvas, LayoutMarker mk, double px, double scale) {
+  /// Nhãn mã máy + PIC dưới mỗi máy, cỡ chữ cố định trên màn hình. Nhãn đè
+  /// lên nhãn / badge đã có thì bỏ qua (zoom vào sẽ hiện). Máy đang chọn luôn
+  /// có nhãn, sau đó theo thứ tự [markers] (rủi ro cao trước).
+  void _paintLabels(Canvas canvas, double px) {
+    final taken = [
+      for (final mk in markers)
+        Rect.fromCircle(center: mk.machine.bounds.topRight, radius: 10.5 * px),
+    ];
+    final ordered = [
+      for (final mk in markers)
+        if (mk.machine.id == selectedId) mk,
+      for (final mk in markers)
+        if (mk.machine.id != selectedId) mk,
+    ];
+    for (final mk in ordered) {
+      final b = mk.machine.bounds;
+      final tp = TextPainter(
+        text: TextSpan(
+          text: mk.machine.id,
+          style: TextStyle(
+            fontSize: 11 * px,
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+            height: 1.15,
+          ),
+          children: [
+            if (mk.pic != null)
+              TextSpan(
+                text: '\n${mk.pic}',
+                style: const TextStyle(
+                  color: Color(0xFF7DD3FC),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+          ],
+        ),
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final topLeft = Offset(b.center.dx - tp.width / 2, b.bottom + 5 * px);
+      final box = (topLeft & tp.size).inflate(3 * px);
+      if (mk.machine.id == selectedId || !taken.any(box.overlaps)) {
+        taken.add(box);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(box, Radius.circular(4 * px)),
+          Paint()..color = const Color(0xD9111827),
+        );
+        tp.paint(canvas, topLeft);
+      }
+      tp.dispose();
+    }
+  }
+
+  void _paintBadge(Canvas canvas, LayoutMarker mk, double px) {
     final b = mk.machine.bounds;
     final anchor = Offset(b.right, b.top);
     final r = 9 * px;
@@ -435,20 +493,6 @@ class _LayoutPainter extends CustomPainter {
       Colors.white,
       FontWeight.w800,
     );
-
-    // Mã máy hiện khi đủ lớn (~>40px), tránh rối lúc thu nhỏ.
-    if (b.width * scale > 40 || mk.machine.id == selectedId) {
-      _text(
-        canvas,
-        mk.machine.id,
-        Offset(b.center.dx, b.bottom + 9 * px),
-        11 * px,
-        Colors.white,
-        FontWeight.w700,
-        background: Colors.black.withValues(alpha: .6),
-        px: px,
-      );
-    }
   }
 
   void _text(
@@ -457,10 +501,8 @@ class _LayoutPainter extends CustomPainter {
     Offset center,
     double fontSize,
     Color color,
-    FontWeight weight, {
-    Color? background,
-    double px = 0,
-  }) {
+    FontWeight weight,
+  ) {
     final tp = TextPainter(
       text: TextSpan(
         text: text,
@@ -473,17 +515,7 @@ class _LayoutPainter extends CustomPainter {
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    final topLeft = center - Offset(tp.width / 2, tp.height / 2);
-    if (background != null) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          (topLeft & tp.size).inflate(3 * px),
-          Radius.circular(4 * px),
-        ),
-        Paint()..color = background,
-      );
-    }
-    tp.paint(canvas, topLeft);
+    tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
   }
 
   @override

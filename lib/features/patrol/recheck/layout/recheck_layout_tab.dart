@@ -6,9 +6,13 @@ import 'package:chuphinh/core/models/patrol_group.dart';
 import 'package:chuphinh/core/models/patrol_report_model.dart';
 import 'package:chuphinh/features/patrol/recheck/layout/machine_layout.dart';
 import 'package:chuphinh/features/patrol/recheck/layout/machine_layout_view.dart';
+import 'package:chuphinh/features/patrol/recheck/layout/recheck_pic_filter.dart';
 import 'package:chuphinh/features/patrol/recheck/recheck_detail_page.dart';
 import 'package:chuphinh/shared/widgets/common_ui_helper.dart';
 import 'package:chuphinh/shared/widgets/error_display.dart';
+
+/// Màu chữ PIC trên nền tối.
+const Color _picColor = Color(0xFF7DD3FC);
 
 /// Màu theo mức rủi ro cao nhất của máy.
 Color _riskTone(int score) {
@@ -38,6 +42,29 @@ class _MachineGroup {
   String get areas => {
     for (final r in reports) r.area.trim(),
   }.where((a) => a.isNotEmpty).join(', ');
+
+  /// PIC của các lỗi trên máy, người nhiều lỗi nhất trước.
+  late final List<String> pics = () {
+    final count = <String, int>{};
+    for (final r in reports) {
+      final p = r.responsiblePic;
+      if (p != null) count[p] = (count[p] ?? 0) + 1;
+    }
+    return count.keys.toList()..sort((a, b) {
+      final c = count[b]!.compareTo(count[a]!);
+      return c != 0 ? c : a.compareTo(b);
+    });
+  }();
+
+  /// Bản gọn cho bản đồ / chip: "Mr A" hoặc "Mr A +1"; null = chưa có PIC.
+  String? get picShort => switch (pics.length) {
+    0 => null,
+    1 => pics.first,
+    final n => '${pics.first} +${n - 1}',
+  };
+
+  /// Bản đủ cho thẻ / danh sách.
+  String get picFull => pics.isEmpty ? 'Chưa có PIC' : pics.join(', ');
 }
 
 /// Tab "Layout máy" của màn Recheck: vị trí các máy đang chờ recheck trên
@@ -69,6 +96,16 @@ class RecheckLayoutTabState extends State<RecheckLayoutTab> {
 
   late Future<void> _future;
   List<MachineLayout> _layouts = const [];
+
+  /// Khoá mã máy -> các vị trí trên layout (1 mã có thể có ở 2 xưởng).
+  Map<String, List<(MachineLayout, LayoutMachine)>> _index = const {};
+  List<PatrolReportModel> _reports = const [];
+  List<(String, int)> _pics = const [];
+
+  /// PIC đang lọc (khoá của [picKeyOf]); null = tất cả.
+  String? _pic;
+
+  /// Máy của các report qua bộ lọc PIC.
   List<_MachineGroup> _groups = const [];
   MachineLayout? _current;
   String? _selectedId;
@@ -79,7 +116,12 @@ class RecheckLayoutTabState extends State<RecheckLayoutTab> {
     _future = _load();
   }
 
-  void reload() => setState(() => _future = _load());
+  void reload() {
+    final future = _load();
+    setState(() {
+      _future = future;
+    });
+  }
 
   Future<void> _load() async {
     final results = await Future.wait<Object>([
@@ -93,7 +135,6 @@ class RecheckLayoutTabState extends State<RecheckLayoutTab> {
     final layouts = results[0] as List<MachineLayout>;
     final reports = results[1] as List<PatrolReportModel>;
 
-    // Khoá mã máy -> các vị trí trên layout (1 mã có thể có ở 2 xưởng).
     final index = <String, List<(MachineLayout, LayoutMachine)>>{};
     for (final l in layouts) {
       for (final m in l.machines.values) {
@@ -101,8 +142,24 @@ class RecheckLayoutTabState extends State<RecheckLayoutTab> {
       }
     }
 
+    if (!mounted) return;
+    setState(() {
+      // Tab xưởng luôn đủ và theo thứ tự A, B, C.
+      _layouts = [...layouts]..sort((a, b) => a.name.compareTo(b.name));
+      _index = index;
+      _reports = reports;
+      _pics = countByPic(reports);
+      // Tải lại vẫn giữ PIC đang lọc, trừ khi người đó đã hết lỗi.
+      if (!_pics.any((p) => p.$1 == _pic)) _pic = null;
+      _applyFilter();
+    });
+  }
+
+  /// Gom máy theo PIC đang lọc và chọn xưởng (gọi trong setState).
+  void _applyFilter() {
     final byKey = <String, _MachineGroup>{};
-    for (final r in reports) {
+    for (final r in _reports) {
+      if (_pic != null && picKeyOf(r) != _pic) continue;
       final raw = r.machine.trim();
       final code = machineMatchKey(raw);
       // Không đọc được mã: gom theo chuỗi gốc để vẫn liệt kê ở dưới.
@@ -113,7 +170,7 @@ class RecheckLayoutTabState extends State<RecheckLayoutTab> {
             () => _MachineGroup(
               key: key,
               label: raw.isEmpty ? '(Không có mã máy)' : raw,
-              hits: code.isEmpty ? const [] : (index[code] ?? const []),
+              hits: code.isEmpty ? const [] : (_index[code] ?? const []),
             ),
           )
           .reports
@@ -126,32 +183,39 @@ class RecheckLayoutTabState extends State<RecheckLayoutTab> {
         return c != 0 ? c : b.reports.length.compareTo(a.reports.length);
       });
 
-    // Tab xưởng luôn đủ và theo thứ tự A, B, C; chọn sẵn xưởng nhiều máy
-    // cần recheck nhất.
-    final hitCount = {for (final l in layouts) l.id: 0};
+    // Chọn sẵn xưởng nhiều máy cần recheck nhất.
+    final hitCount = {for (final l in _layouts) l.id: 0};
     for (final g in groups) {
       for (final (l, _) in g.hits) {
         hitCount[l.id] = hitCount[l.id]! + 1;
       }
     }
-    final ordered = [...layouts]..sort((a, b) => a.name.compareTo(b.name));
     MachineLayout? busiest;
-    for (final l in ordered) {
+    for (final l in _layouts) {
       if (hitCount[l.id]! > (busiest == null ? 0 : hitCount[busiest.id]!)) {
         busiest = l;
       }
     }
 
-    if (!mounted) return;
+    _groups = groups;
+    final keep = _current == null
+        ? null
+        : _layouts.where((l) => l.id == _current!.id).firstOrNull;
+    // Giữ xưởng đang xem (nếu còn máy), không thì xưởng đông nhất.
+    _current = keep != null && hitCount[keep.id]! > 0 ? keep : busiest;
+    _selectedId = null;
+  }
+
+  /// Lọc theo PIC rồi zoom vừa các máy còn lại.
+  void _setPic(String? pic) {
+    if (pic == _pic) return;
     setState(() {
-      _layouts = ordered;
-      _groups = groups;
-      final keep = _current == null
-          ? null
-          : ordered.where((l) => l.id == _current!.id).firstOrNull;
-      // Giữ xưởng đang xem khi tải lại (nếu còn máy), không thì xưởng đông nhất.
-      _current = keep != null && hitCount[keep.id]! > 0 ? keep : busiest;
-      _selectedId = null;
+      _pic = pic;
+      _applyFilter();
+    });
+    // Chờ bản đồ nhận danh sách máy mới rồi mới zoom.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _mapKey.currentState?.fitMarkers();
     });
   }
 
@@ -254,6 +318,15 @@ class RecheckLayoutTabState extends State<RecheckLayoutTab> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Chỉ 1 PIC: không có gì để lọc.
+            if (_pics.length > 1) ...[
+              RecheckPicFilterBar(
+                pics: _pics,
+                selected: _pic,
+                onChanged: _setPic,
+              ),
+              const SizedBox(height: 6),
+            ],
             if (_current != null) ...[
               _factoryBar(),
               const SizedBox(height: 6),
@@ -411,6 +484,13 @@ class RecheckLayoutTabState extends State<RecheckLayoutTab> {
                       fontSize: 13,
                     ),
                   ),
+                  if (g.picShort != null) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      g.picShort!,
+                      style: const TextStyle(color: _picColor, fontSize: 12),
+                    ),
+                  ],
                   const SizedBox(width: 6),
                   _CountDot(count: g.reports.length, color: g.color),
                 ],
@@ -450,6 +530,7 @@ class RecheckLayoutTabState extends State<RecheckLayoutTab> {
                       machine: m,
                       count: g.reports.length,
                       color: g.color,
+                      pic: g.picShort,
                     ),
                 ],
                 onTapMarker: (mk) => _select(mk.machine, zoom: false),
@@ -588,17 +669,24 @@ class RecheckLayoutTabState extends State<RecheckLayoutTab> {
               fontWeight: FontWeight.w600,
             ),
           ),
-          subtitle: g.areas.isEmpty
-              ? null
-              : Text(
-                  g.areas,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: .55),
-                    fontSize: 12,
+          subtitle: Text.rich(
+            TextSpan(
+              text: g.picFull,
+              style: const TextStyle(color: _picColor),
+              children: [
+                if (g.areas.isNotEmpty)
+                  TextSpan(
+                    text: ' · ${g.areas}',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: .55),
+                    ),
                   ),
-                ),
+              ],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12),
+          ),
           trailing: const Icon(
             Icons.chevron_right_rounded,
             color: Colors.white38,
@@ -752,6 +840,16 @@ class _SelectedCard extends StatelessWidget {
                         color: Colors.white,
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      'PIC: ${g.picFull}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: _picColor,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     Text(
@@ -1030,6 +1128,14 @@ class _MachineReportsSheetState extends State<_MachineReportsSheet> {
                           ),
                         ),
                         Text(
+                          'PIC: ${g.picFull}',
+                          style: const TextStyle(
+                            color: _picColor,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
                           [
                             if (g.areas.isNotEmpty) g.areas,
                             widget.location == null
@@ -1105,15 +1211,19 @@ class _MachineReportsSheetState extends State<_MachineReportsSheet> {
                                     ),
                                   ),
                                 ),
-                                const Spacer(),
-                                if (r.pic != null)
-                                  Text(
-                                    r.pic!,
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    r.responsiblePic ?? 'Chưa có PIC',
+                                    textAlign: TextAlign.end,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      color: Color(0xFF38BDF8),
+                                      color: _picColor,
                                       fontSize: 12,
                                     ),
                                   ),
+                                ),
                               ],
                             ),
                             const SizedBox(height: 6),
