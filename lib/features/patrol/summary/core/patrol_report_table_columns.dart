@@ -237,7 +237,11 @@ class PatrolReportTableColumns {
         width: 100,
         align: TextAlign.center,
         queryKey: 'afStatus',
-        valueGetter: (e) => e.atStatus ?? '',
+        // Trống = Doing (như badge và isLate).
+        valueGetter: (e) {
+          final status = (e.atStatus ?? '').trim();
+          return status.isEmpty ? 'Doing' : status;
+        },
       ),
       PatrolReportColumnSpec(
         label: 'AT PIC',

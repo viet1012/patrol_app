@@ -94,7 +94,7 @@ class PatrolReportMobileLayout extends StatelessWidget {
             ),
           ),
         ),
-        parts.pagination(compact: true),
+        parts.pagination,
       ],
     );
   }

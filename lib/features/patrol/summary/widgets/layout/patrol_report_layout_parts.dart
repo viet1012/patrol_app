@@ -33,7 +33,9 @@ class PatrolReportLayoutParts {
   final Widget? reloadIndicator;
   final Widget Function({required bool compact}) toolbar;
   final Widget Function({required bool compact}) activeFilters;
-  final Widget Function({required bool compact}) pagination;
+
+  /// Thanh phân trang dưới cùng (mobile); desktop nằm trong [toolbar].
+  final Widget pagination;
   final Widget Function({required bool compact}) table;
   final Future<void> Function() onRefresh;
 

@@ -5,6 +5,7 @@ import 'package:chuphinh/core/api/patrol_report_download_api.dart';
 import 'package:chuphinh/core/models/auth_me.dart';
 import 'package:chuphinh/core/models/patrol_report_model.dart';
 import 'package:chuphinh/core/session/session_store.dart';
+import 'package:chuphinh/features/patrol/summary/core/patrol_report_case_status.dart';
 import 'package:chuphinh/features/patrol/summary/core/patrol_report_column_layout.dart';
 import 'package:chuphinh/features/patrol/summary/core/patrol_report_fac_group.dart';
 import 'package:chuphinh/features/patrol/summary/core/patrol_report_table_columns.dart';
@@ -80,6 +81,9 @@ class PatrolReportTableController extends ChangeNotifier {
 
   _FilterKey? _facGroupsKey;
   PatrolReportFacGroups _facGroupsCache = PatrolReportFacGroups.empty;
+  _FilterKey? _statusCountsKey;
+  Map<PatrolReportCaseStatus, int> _statusCountsCache = const {};
+
   int _catalogVersion = -1;
   Map<String, List<String>> _catalog = const {};
 
@@ -232,6 +236,65 @@ class PatrolReportTableController extends ChangeNotifier {
     );
   }
 
+  /// Số case mỗi nhóm trạng thái theo bộ lọc hiện tại, bỏ qua lựa chọn
+  /// trạng thái.
+  Map<PatrolReportCaseStatus, int> get statusCounts {
+    final key = _currentFilterKey;
+    if (key == _statusCountsKey) return _statusCountsCache;
+
+    final base = PatrolReportTableQuery.applyFilters(
+      source: _reports,
+      query: _viewState.searchQuery,
+      fromDate: _viewState.fromDate,
+      toDate: _viewState.toDate,
+      filterValues: _viewState.filterValues,
+      columns: columns,
+      excludeColumn: _statusColumn,
+      computedValueGetter: _computedGetter(_today()),
+    );
+    final counts = {for (final s in PatrolReportCaseStatus.values) s: 0};
+    for (final r in base) {
+      counts.update(PatrolReportCaseStatus.of(r.atStatus), (n) => n + 1);
+    }
+
+    _statusCountsKey = key;
+    return _statusCountsCache = counts;
+  }
+
+  /// Mọi giá trị cột AT Stt thuộc nhóm [status] (chuẩn + có trong dữ liệu).
+  Set<String> _statusValues(PatrolReportCaseStatus status) => {
+    ...status.atStatuses,
+    for (final r in _reports)
+      if (PatrolReportCaseStatus.of(r.atStatus) == status)
+        PatrolReportTableQuery.cellValue(columns, r, _statusColumn),
+  };
+
+  /// Nhóm đang chọn (= filter cột AT Stt đúng bằng cả nhóm); null = không.
+  PatrolReportCaseStatus? get selectedStatus {
+    final values = _viewState.filterValues[_statusColumn];
+    if (values == null || values.isEmpty) return null;
+    final status = PatrolReportCaseStatus.of(values.first);
+    return setEquals(values, _statusValues(status)) ? status : null;
+  }
+
+  /// Có lọc cột AT Stt (theo nhóm hoặc chọn tay ở header).
+  bool get hasStatusFilter =>
+      _viewState.filterValues[_statusColumn]?.isNotEmpty ?? false;
+
+  void clearStatus() => clearColumnFilter(_statusColumn);
+
+  /// Lọc theo nhóm trạng thái; bấm lại nhóm đang chọn -> bỏ lọc. Dùng chung
+  /// filter cột AT Stt nên URL (F5), chip lọc và Excel đều theo.
+  void toggleStatus(PatrolReportCaseStatus status) {
+    final next = Map<String, Set<String>>.from(_viewState.filterValues);
+    if (selectedStatus == status) {
+      next.remove(_statusColumn);
+    } else {
+      next[_statusColumn] = _statusValues(status);
+    }
+    _update(_viewState.copyWith(filterValues: next, page: 0));
+  }
+
   List<String> get popupValues {
     final column = _viewState.activeFilterColumn;
     if (column == null) return const [];
@@ -286,6 +349,7 @@ class PatrolReportTableController extends ChangeNotifier {
 
   static const _facColumn = 'Plant';
   static const _groupColumn = 'Group';
+  static const _statusColumn = 'AT Stt';
 
   String? _single(String column) {
     final values = _viewState.filterValues[column];

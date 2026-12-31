@@ -19,6 +19,7 @@ import 'package:chuphinh/features/patrol/summary/widgets/layout/patrol_report_la
 import 'package:chuphinh/features/patrol/summary/widgets/layout/patrol_report_mobile_layout.dart';
 import 'package:chuphinh/features/patrol/summary/widgets/row/patrol_report_row.dart';
 import 'package:chuphinh/features/patrol/summary/widgets/shared/patrol_report_pagination.dart';
+import 'package:chuphinh/features/patrol/summary/widgets/shared/patrol_report_status_filter.dart';
 import 'package:chuphinh/features/patrol/summary/widgets/shared/patrol_report_table_toolbar.dart';
 import 'package:chuphinh/features/patrol/summary/widgets/shared/patrol_report_table_viewport.dart';
 import 'package:chuphinh/features/patrol/summary/widgets/states/patrol_report_states.dart';
@@ -434,6 +435,18 @@ class _PatrolReportTableState extends State<PatrolReportTable> {
     final safePage = view.page.clamp(0, totalPages - 1);
     final currentItems = _ctrl.pageItems(filtered, safePage);
 
+    Widget pagination({required bool compact}) => PatrolReportPagination(
+      page: safePage,
+      rowsPerPage: view.rowsPerPage,
+      totalItems: filtered.length,
+      totalPages: totalPages,
+      pageSizeOptions: PatrolReportTableController.pageSizeOptions,
+      onPageChanged: _ctrl.setPage,
+      onRowsPerPageChanged: _ctrl.setRowsPerPage,
+      compact: compact,
+      grandTotal: compact ? _ctrl.reports.length : null,
+    );
+
     return PatrolReportLayoutParts(
       showSummary: view.showSummary,
       groupBar: _buildGroupBar(),
@@ -468,8 +481,6 @@ class _PatrolReportTableState extends State<PatrolReportTable> {
       toolbar: ({required compact}) => PatrolReportTableToolbar(
         searchController: _searchCtrl,
         searchFocusNode: _searchFocus,
-        total: _ctrl.reports.length,
-        shown: filtered.length,
         canClear: _ctrl.canClear,
         downloading: view.downloading,
         onBack: () => context.go('/home'),
@@ -477,19 +488,24 @@ class _PatrolReportTableState extends State<PatrolReportTable> {
         onDownload: _downloadExcel,
         onClear: _clearAll,
         onColumns: () => PatrolReportColumnsDialog.show(context, _ctrl),
+        statusFilter: PatrolReportStatusFilter(
+          counts: _ctrl.statusCounts,
+          selected: _ctrl.selectedStatus,
+          allSelected: !_ctrl.hasStatusFilter,
+          grandTotal: _ctrl.reports.length,
+          onTapAll: () {
+            _ctrl.clearStatus();
+            _jumpVerticalToTop();
+          },
+          onTap: (status) {
+            _ctrl.toggleStatus(status);
+            _jumpVerticalToTop();
+          },
+        ),
+        pagination: compact ? null : pagination(compact: false),
         compact: compact,
       ),
-      pagination: ({required compact}) => PatrolReportPagination(
-        page: safePage,
-        rowsPerPage: view.rowsPerPage,
-        totalItems: filtered.length,
-        totalPages: totalPages,
-        pageSizeOptions: PatrolReportTableController.pageSizeOptions,
-        onPageChanged: _ctrl.setPage,
-        onRowsPerPageChanged: _ctrl.setRowsPerPage,
-        compact: compact,
-        grandTotal: compact ? _ctrl.reports.length : null,
-      ),
+      pagination: pagination(compact: true),
       table: ({required compact}) {
         final (pinned, scrolling) = _ctrl.visibleColumns(compact: compact);
         return PatrolReportTableViewport(

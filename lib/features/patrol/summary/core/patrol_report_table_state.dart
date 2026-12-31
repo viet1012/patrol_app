@@ -22,7 +22,7 @@ class PatrolReportTableViewState {
     this.toDate,
     this.searchQuery = '',
     this.filterSearch = '',
-    this.rowsPerPage = 30,
+    this.rowsPerPage = 100,
     this.page = 0,
     this.selectedReportId,
     this.showSummary = true,

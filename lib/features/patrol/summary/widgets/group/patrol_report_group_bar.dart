@@ -176,11 +176,11 @@ class PatrolReportGroupBar extends StatelessWidget {
 
     // Hàng cao cố định, căn giữa dọc; padding dưới = khoảng cách tới Summary.
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         _T.s12,
         _F.rowTopPadding,
         _T.s12,
-        _F.rowBottomGap,
+        showSummary ? _F.rowBottomGap : 0,
       ),
       child: SizedBox(
         height: _F.rowHeight,

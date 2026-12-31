@@ -8,8 +8,6 @@ typedef _T = PatrolReportTokens;
 class PatrolReportTableToolbar extends StatelessWidget {
   final TextEditingController searchController;
   final FocusNode? searchFocusNode;
-  final int total;
-  final int shown;
   final bool canClear;
   final bool downloading;
   final VoidCallback onBack;
@@ -18,15 +16,19 @@ class PatrolReportTableToolbar extends StatelessWidget {
   final VoidCallback onClear;
   final VoidCallback onColumns;
 
-  /// Mobile: nút 36x36, bỏ ô đếm (hiển thị ở pagination).
+  /// Nút lọc trạng thái case: cùng hàng khi đủ rộng, không thì hàng dưới.
+  final Widget statusFilter;
+
+  /// Desktop: phân trang (không có thanh dưới); mobile: null.
+  final Widget? pagination;
+
+  /// Mobile: nút 36x36.
   final bool compact;
 
   const PatrolReportTableToolbar({
     super.key,
     required this.searchController,
     this.searchFocusNode,
-    required this.total,
-    required this.shown,
     required this.canClear,
     required this.downloading,
     required this.onBack,
@@ -34,16 +36,56 @@ class PatrolReportTableToolbar extends StatelessWidget {
     required this.onDownload,
     required this.onClear,
     required this.onColumns,
+    required this.statusFilter,
+    this.pagination,
     this.compact = false,
   });
 
   static const _hint = 'Search (stt, type, group, comment, PIC...)';
   static const double _searchMaxWidth = 520;
 
+  /// Từ bề rộng này nút trạng thái + phân trang nằm cùng hàng với ô search.
+  static const double _inlineStatusMinWidth = 1500;
+
+  /// Lề nút kính trên desktop: ít lề dọc để nhường chỗ cho bảng.
+  static const _glassPadding = EdgeInsets.symmetric(horizontal: 6, vertical: 2);
+
   @override
   Widget build(BuildContext context) {
-    if (compact) return _buildCompact();
+    if (compact) return _withStatusRow(_buildCompact());
 
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          constraints.maxWidth >= _inlineStatusMinWidth
+          ? _buildWide(inlineStatus: true)
+          : _withStatusRow(_buildWide(inlineStatus: false)),
+    );
+  }
+
+  Widget _withStatusRow(Widget toolbar) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        toolbar,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: _T.s8, vertical: 2),
+          child: Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: statusFilter,
+                ),
+              ),
+              if (pagination != null) pagination!,
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildWide({required bool inlineStatus}) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: _T.s4),
       child: Row(
@@ -53,11 +95,16 @@ class PatrolReportTableToolbar extends StatelessWidget {
             child: GlassActionButton(
               icon: Icons.arrow_back_rounded,
               onTap: onBack,
+              padding: _glassPadding,
             ),
           ),
           Tooltip(
             message: 'Reload',
-            child: GlassActionButton(icon: Icons.refresh, onTap: onReload),
+            child: GlassActionButton(
+              icon: Icons.refresh,
+              onTap: onReload,
+              padding: _glassPadding,
+            ),
           ),
           _iconButton(
             tooltip: 'Download Excel',
@@ -91,6 +138,7 @@ class PatrolReportTableToolbar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: _T.s4),
+          if (inlineStatus) statusFilter,
           _iconButton(
             tooltip: 'Clear filters',
             icon: Icons.cleaning_services,
@@ -98,28 +146,7 @@ class PatrolReportTableToolbar extends StatelessWidget {
             size: _T.tapTarget,
           ),
           const SizedBox(width: _T.s8),
-          Tooltip(
-            message: 'Shown / total reports',
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: _T.s12,
-                vertical: _T.s8,
-              ),
-              decoration: BoxDecoration(
-                color: _T.glass,
-                borderRadius: BorderRadius.circular(_T.rPill),
-                border: Border.all(color: _T.glassBorder),
-              ),
-              child: Text(
-                '$shown / $total',
-                style: const TextStyle(
-                  color: _T.textPrimary,
-                  fontSize: _T.fsMd,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
+          if (inlineStatus && pagination != null) pagination!,
           const SizedBox(width: _T.s8),
         ],
       ),

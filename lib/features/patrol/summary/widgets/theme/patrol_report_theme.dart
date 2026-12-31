@@ -83,11 +83,11 @@ abstract final class PatrolReportFilterBarTokens {
 
   // Khoảng trống dọc phía trên
   /// Chiều cao hàng Group (desktop): vừa chip 36 / nút 38–40, căn giữa.
-  static const double rowHeight = 44;
+  static const double rowHeight = 40;
   static const double rowTopPadding = 4;
 
-  /// Khoảng cách hàng Group -> khung Patrol Summary (hoặc toolbar khi ẩn
-  /// summary). Là padding dưới của hàng Group; Summary không có lề trên.
+  /// Khoảng cách hàng Group -> khung Patrol Summary (desktop ẩn summary: bỏ).
+  /// Là padding dưới của hàng Group; Summary không có lề trên.
   static const double rowBottomGap = 8;
 
   /// Khoảng cách giữa các hàng con khi xếp dọc (mobile).

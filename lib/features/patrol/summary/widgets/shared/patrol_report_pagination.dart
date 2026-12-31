@@ -48,37 +48,38 @@ class PatrolReportPagination extends StatelessWidget {
   Widget build(BuildContext context) {
     if (compact) return _buildCompact();
 
-    return Container(
-      color: _T.pageBg,
-      padding: const EdgeInsets.symmetric(horizontal: _T.s12),
-      child: Row(
-        children: [
-          const Spacer(),
-          Text(
-            _rangeText,
-            style: const TextStyle(
-              color: _T.textPrimary,
-              fontSize: _T.fsLg,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(width: _T.s8),
+    // Desktop: cụm gọn nằm trong toolbar; 1 trang thì không cần mũi tên.
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (totalPages > 1)
           _navButton(
             tooltip: 'Previous page',
             icon: Icons.chevron_left,
             onPressed: _hasPrev ? () => onPageChanged(page - 1) : null,
-            size: _T.tapTarget,
+            size: _T.tapTargetCompact,
           ),
+        Tooltip(
+          message: 'Page ${page + 1} / $totalPages',
+          child: Text(
+            _rangeText,
+            style: const TextStyle(
+              color: _T.textPrimary,
+              fontSize: _T.fsMd,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        if (totalPages > 1)
           _navButton(
             tooltip: 'Next page',
             icon: Icons.chevron_right,
             onPressed: _hasNext ? () => onPageChanged(page + 1) : null,
-            size: _T.tapTarget,
+            size: _T.tapTargetCompact,
           ),
-          const SizedBox(width: _T.s12),
-          _pageSizeDropdown(compact: false),
-        ],
-      ),
+        const SizedBox(width: _T.s8),
+        _pageSizeDropdown(),
+      ],
     );
   }
 
@@ -122,18 +123,18 @@ class PatrolReportPagination extends StatelessWidget {
             size: _T.tapTargetCompact,
           ),
           const SizedBox(width: _T.s4),
-          _pageSizeDropdown(compact: true),
+          _pageSizeDropdown(),
         ],
       ),
     );
   }
 
-  Widget _pageSizeDropdown({required bool compact}) {
+  Widget _pageSizeDropdown() {
     return Tooltip(
       message: 'Rows per page',
       child: Container(
-        height: compact ? 30 : null,
-        alignment: compact ? Alignment.center : null,
+        height: compact ? 30 : _T.tapTargetCompact,
+        alignment: Alignment.center,
         padding: EdgeInsets.symmetric(horizontal: compact ? 6 : _T.s8),
         decoration: BoxDecoration(
           color: _T.surface,
@@ -142,8 +143,8 @@ class PatrolReportPagination extends StatelessWidget {
         ),
         child: DropdownButton<int>(
           value: rowsPerPage,
-          isDense: compact,
-          iconSize: compact ? 18 : 24,
+          isDense: true,
+          iconSize: 18,
           underline: const SizedBox(),
           dropdownColor: _T.surface,
           iconEnabledColor: _T.textPrimary,

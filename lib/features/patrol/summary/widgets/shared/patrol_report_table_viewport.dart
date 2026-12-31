@@ -218,7 +218,7 @@ class _PatrolReportTableViewportState extends State<PatrolReportTableViewport> {
       elevation: 2,
       color: _T.surface,
       surfaceTintColor: Colors.transparent,
-      margin: const EdgeInsets.fromLTRB(_T.s12, _T.s8, _T.s12, _T.s8),
+      margin: const EdgeInsets.fromLTRB(_T.s12, _T.s4, _T.s12, _T.s4),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(_T.r10),
         side: const BorderSide(color: _T.glassBorder),

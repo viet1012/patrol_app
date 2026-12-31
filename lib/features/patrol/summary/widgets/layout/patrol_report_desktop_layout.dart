@@ -1,6 +1,7 @@
 import 'package:chuphinh/features/patrol/summary/widgets/layout/patrol_report_layout_parts.dart';
 import 'package:flutter/material.dart';
 
+/// Không có thanh dưới: phân trang nằm trong toolbar để bảng cao tối đa.
 class PatrolReportDesktopLayout extends StatelessWidget {
   final PatrolReportLayoutParts parts;
   final double maxHeight;
@@ -54,7 +55,6 @@ class PatrolReportDesktopLayout extends StatelessWidget {
             ),
           ),
         ),
-        parts.pagination(compact: false),
       ],
     );
   }
