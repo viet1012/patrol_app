@@ -214,6 +214,7 @@ class FixedAssetPicAvatar extends StatelessWidget {
 }
 
 enum _PicSort {
+  incomplete(FixedAssetSummaryStrings.sortIncomplete),
   machines(FixedAssetSummaryStrings.sortMachines),
   behind(FixedAssetSummaryStrings.sortBehindPlan);
 
@@ -222,13 +223,13 @@ enum _PicSort {
   const _PicSort(this.label);
 }
 
-/// Bảng "Tiến độ theo PIC": sắp xếp, cột PIC | Máy | thanh % cả quý |
-/// Đã kiểm | %.
+/// Bảng "Tiến độ theo PIC": sắp xếp, cột PIC | % | Máy | thanh % cả quý |
+/// Đã kiểm. Mặc định PIC chưa kiểm đủ lên đầu (% thấp trước).
 /// - Cột thanh chia 3 tháng: vạch dọc ở 1/3, 2/3 xuyên header + các dòng.
 /// - Vạch "hôm nay" xanh dương nét đứt tại [planPct] + nhãn ngày trên header (quý
 ///   không chứa [today] thì không vẽ).
 /// - [wide] = false (< 900 px): ẩn Máy.
-/// - [compact] (mobile < 600 px): list 2 dòng mỗi PIC (tên + "a/t · %";
+/// - [compact] (mobile < 600 px): list 2 dòng mỗi PIC (tên + % | "a/t";
 ///   thanh có vạch kế hoạch + vạch chia tháng), sort chỉ icon, 1 dòng chú
 ///   thích hôm nay; không cột Máy, nhãn tháng, pill ngày.
 /// - "Chưa có PIC" (pic = null) luôn cuối, không bấm được.
@@ -265,11 +266,18 @@ class FixedAssetPicProgressTable extends StatefulWidget {
 
 class _FixedAssetPicProgressTableState
     extends State<FixedAssetPicProgressTable> {
-  _PicSort _sort = _PicSort.machines;
+  _PicSort _sort = _PicSort.incomplete;
+
+  /// Nút "Chưa kiểm đủ" đang bật: chỉ hiện PIC còn máy chưa kiểm. Mọi PIC đã
+  /// đủ thì nút ẩn và hiện lại tất cả.
+  bool _onlyIncomplete = false;
+
+  int get _incompleteCount => widget.rows.where((r) => !r.isComplete).length;
+  bool get _filtering => _onlyIncomplete && _incompleteCount > 0;
 
   static const double _rowHeight = 44;
 
-  /// Hàng nhãn cột (PIC, Máy, tháng, Đã kiểm, %).
+  /// Hàng nhãn cột (PIC, %, Máy, tháng, Đã kiểm).
   static const double _labelHeight = 30;
 
   /// Dải trên header chứa pill ngày (chỉ khi quý chứa hôm nay) — tách riêng
@@ -279,15 +287,18 @@ class _FixedAssetPicProgressTableState
   int _behindOf(FixedAssetSummaryPicRow r) =>
       fixedAssetBehindMachines(widget.planPct, r.total, r.audited);
 
-  /// "Chưa có PIC" cuối; rồi theo [_sort]; rồi theo tên.
+  /// "Chưa có PIC" cuối; rồi theo [_sort]; rồi nhiều máy trước; rồi theo tên.
   int _compare(FixedAssetSummaryPicRow a, FixedAssetSummaryPicRow b) {
     if (a.isUnassigned != b.isUnassigned) return a.isUnassigned ? 1 : -1;
+    final byTotal = b.total.compareTo(a.total);
     final byKey = switch (_sort) {
-      _PicSort.machines => b.total.compareTo(a.total),
+      _PicSort.incomplete => a.pct.compareTo(b.pct),
+      _PicSort.machines => byTotal,
       _PicSort.behind => _behindOf(b).compareTo(_behindOf(a)),
     };
-    return byKey != 0
-        ? byKey
+    if (byKey != 0) return byKey;
+    return byTotal != 0
+        ? byTotal
         : widget.nameOf(a).compareTo(widget.nameOf(b));
   }
 
@@ -295,10 +306,10 @@ class _FixedAssetPicProgressTableState
   /// nay).
   Widget _cells({
     Widget pic = const SizedBox.shrink(),
+    Widget pct = const SizedBox.shrink(),
     Widget machines = const SizedBox.shrink(),
     required Widget bar,
     Widget audited = const SizedBox.shrink(),
-    Widget pct = const SizedBox.shrink(),
   }) {
     final wide = widget.wide;
     final gap = wide ? 14.0 : 10.0;
@@ -315,13 +326,13 @@ class _FixedAssetPicProgressTableState
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           cell(wide ? 180 : 110, pic),
+          SizedBox(width: gap),
+          cell(wide ? 64 : 56, pct, end: true),
           if (wide) ...[SizedBox(width: gap), cell(56, machines, end: true)],
           SizedBox(width: gap),
           Expanded(child: bar),
           SizedBox(width: gap),
           cell(wide ? 96 : 80, audited, end: true),
-          SizedBox(width: gap),
-          cell(wide ? 64 : 56, pct, end: true),
         ],
       ),
     );
@@ -332,7 +343,10 @@ class _FixedAssetPicProgressTableState
     final period = widget.period;
     final months = [for (var i = 1; i <= 3; i++) period.monthOf(i)];
     final current = period.monthIndexOf(widget.today);
-    final visible = [...widget.rows]..sort(_compare);
+    final visible = [
+      for (final r in widget.rows)
+        if (!_filtering || !r.isComplete) r,
+    ]..sort(_compare);
     if (widget.compact) return _buildCompact(visible, inQuarter: current > 0);
     final today = current > 0
         ? _TodayMark(
@@ -465,7 +479,7 @@ class _FixedAssetPicProgressTableState
     );
   }
 
-  /// Item mobile: dòng 1 tên | "a/t · pct%"; dòng 2 thanh full width.
+  /// Item mobile: dòng 1 tên + pct% | "a/t"; dòng 2 thanh full width.
   Widget _compactItem(FixedAssetSummaryPicRow r, double? plan) {
     return Material(
       color: Colors.transparent,
@@ -487,17 +501,21 @@ class _FixedAssetPicProgressTableState
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      widget.nameOf(r),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: r.isUnassigned
-                            ? Colors.white.withValues(alpha: .6)
-                            : Colors.white,
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    child: Row(
+                      children: [
+                        Flexible(child: _picName(r, 14.5)),
+                        const SizedBox(width: 8),
+                        Text(
+                          FixedAssetSummaryStrings.percent1(r.pct),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: const TextStyle(
+                            color: FixedAssetSummaryColors.accent,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -510,10 +528,7 @@ class _FixedAssetPicProgressTableState
                       ),
                       children: [
                         TextSpan(
-                          text: FixedAssetSummaryStrings.picOfPct(
-                            r.total,
-                            r.pct,
-                          ),
+                          text: '/${r.total}',
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: .55),
                             fontWeight: FontWeight.w600,
@@ -588,8 +603,55 @@ class _FixedAssetPicProgressTableState
             ),
           ),
         ),
+        if (_incompleteCount > 0) ...[
+          const SizedBox(width: 8),
+          _incompleteButton(),
+        ],
         if (widget.compact) _sortMenu() else ..._sortDropdown(),
       ],
+    );
+  }
+
+  /// Bật / tắt chỉ xem PIC chưa kiểm đủ.
+  Widget _incompleteButton() {
+    final on = _filtering;
+    const color = FixedAssetSummaryColors.accent;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: () => setState(() => _onlyIncomplete = !on),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: on ? .25 : .06),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: color.withValues(alpha: on ? 1 : .4)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                on ? Icons.close_rounded : Icons.filter_list_rounded,
+                size: 16,
+                color: color,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                FixedAssetSummaryStrings.filterIncomplete(
+                  _incompleteCount,
+                  short: widget.compact,
+                ),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -648,6 +710,7 @@ class _FixedAssetPicProgressTableState
       ),
       child: _cells(
         pic: label(FixedAssetSummaryStrings.colPic),
+        pct: label(FixedAssetSummaryStrings.colPercent),
         machines: label(FixedAssetSummaryStrings.colMachines),
         // Nhãn tháng căn giữa từng 1/3, luôn hiển thị. Tháng hiện tại không
         // đủ chỗ thì bỏ " · tháng này". Tháng chứa vạch hôm nay được đẩy né
@@ -717,8 +780,39 @@ class _FixedAssetPicProgressTableState
           },
         ),
         audited: label(FixedAssetSummaryStrings.statAudited),
-        pct: label(FixedAssetSummaryStrings.colPercent),
       ),
+    );
+  }
+
+  /// Tên PIC, kèm tick xanh khi đã kiểm đủ.
+  Widget _picName(FixedAssetSummaryPicRow r, double fontSize) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text(
+            widget.nameOf(r),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: r.isUnassigned
+                  ? Colors.white.withValues(alpha: .6)
+                  : Colors.white,
+              fontSize: fontSize,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        if (r.isComplete) ...[
+          const SizedBox(width: 5),
+          const Icon(
+            Icons.check_circle_rounded,
+            size: 16,
+            color: FixedAssetSummaryColors.green,
+            semanticLabel: FixedAssetSummaryStrings.picComplete,
+          ),
+        ],
+      ],
     );
   }
 
@@ -731,16 +825,13 @@ class _FixedAssetPicProgressTableState
         ),
       ),
       child: _cells(
-        pic: Text(
-          widget.nameOf(r),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: r.isUnassigned
-                ? Colors.white.withValues(alpha: .6)
-                : Colors.white,
+        pic: _picName(r, 15),
+        pct: Text(
+          FixedAssetSummaryStrings.percent1(r.pct),
+          style: const TextStyle(
+            color: FixedAssetSummaryColors.accent,
             fontSize: 15,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
           ),
         ),
         machines: Text(
@@ -777,14 +868,6 @@ class _FixedAssetPicProgressTableState
           ),
           maxLines: 1,
           softWrap: false,
-        ),
-        pct: Text(
-          FixedAssetSummaryStrings.percent1(r.pct),
-          style: const TextStyle(
-            color: FixedAssetSummaryColors.accent,
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
-          ),
         ),
       ),
     );

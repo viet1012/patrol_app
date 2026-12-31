@@ -195,6 +195,9 @@ class FixedAssetSummaryPicRow {
 
   double get pct => total <= 0 ? 0 : audited * 100 / total;
 
+  /// Đã kiểm đủ mọi máy.
+  bool get isComplete => total > 0 && audited >= total;
+
   factory FixedAssetSummaryPicRow.fromJson(Map<String, dynamic> json) {
     final pic = _str(json['pic']);
     return FixedAssetSummaryPicRow(

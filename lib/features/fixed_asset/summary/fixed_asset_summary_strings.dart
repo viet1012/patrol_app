@@ -63,15 +63,18 @@ abstract final class FixedAssetSummaryStrings {
   static String planTodayLegend(double planPct) =>
       'Kế hoạch đến hôm nay: ${percent(planPct)}';
 
-  /// "9/251 · 3.6%" (phần sau số đã kiểm).
-  static String picOfPct(int total, double pct) =>
-      '/$total · ${percent1(pct)}';
   static const picProgressUnassigned = 'Chưa có PIC';
 
   /// Tooltip vạch hôm nay: "Hôm nay 03/11 · kế hoạch 45.2%".
   static String todayTooltip(String date, double planPct) =>
       'Hôm nay $date · kế hoạch ${percent(planPct)}';
 
+  static const sortIncomplete = '% thấp trước';
+
+  /// Nút lọc PIC chưa kiểm đủ: "Chưa kiểm đủ (7)", mobile "Chưa đủ (7)".
+  static String filterIncomplete(int count, {bool short = false}) =>
+      '${short ? 'Chưa đủ' : 'Chưa kiểm đủ'} ($count)';
+  static const picComplete = 'Đã kiểm đủ';
   static const sortMachines = 'Số máy';
   static const sortBehindPlan = 'Thiếu so KH';
 
